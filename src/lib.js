@@ -31,6 +31,25 @@ export const progressionNames = {
   amrap: "AMRAP",
   none: "Konstant",
 };
+// Rule labels deliberately use the compact notation of the training plans
+// ("+2.5 kg", "5x5") so they read the same as the plan templates.
+const plain = (value) => String(Number(value) || 0);
+export function progressionRule(config) {
+  const sets = plain(config.target_sets);
+  const min = plain(config.target_reps_min);
+  const max = plain(config.target_reps_max);
+  const increment = plain(config.weight_increment);
+  switch (config.progression_type) {
+    case "linear":
+      return `Linear (+${increment} kg wenn ${sets}x${min} erreicht)`;
+    case "double":
+      return `Double Progression (${min}–${max} Reps, dann +${increment} kg)`;
+    case "amrap":
+      return `AMRAP (${min}+ im letzten Satz)`;
+    default:
+      return "Konstant (Gewicht bleibt unverändert)";
+  }
+}
 export const workoutVolume = (sets = []) =>
   sets
     .filter((s) => s.set_type !== "warmup")
@@ -66,6 +85,7 @@ export async function api(path, options = {}) {
         "Die Anfrage konnte nicht verarbeitet werden.",
     );
     error.errors = data.errors || { general: error.message };
+    error.status = res.status;
     throw error;
   }
   return data;

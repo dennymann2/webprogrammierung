@@ -62,6 +62,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_set_workout ON set_logs(workout_log_id);
   CREATE INDEX IF NOT EXISTS idx_set_exercise ON set_logs(exercise_id);
 `);
+// Databases created before Wger imports kept descriptions lack this column.
+if (
+  !db
+    .prepare("PRAGMA table_info(exercises)")
+    .all()
+    .some((column) => column.name === "description")
+)
+  db.exec(
+    "ALTER TABLE exercises ADD COLUMN description TEXT NOT NULL DEFAULT ''",
+  );
 
 const joinedExercises =
   db.prepare(`SELECT re.*, e.name, e.muscle_group, e.equipment, e.bar_weight

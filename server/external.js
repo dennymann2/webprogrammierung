@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db, createProgram } from "./db.js";
+import { namePattern, validateRoutineExercise } from "./validators.js";
 
 export const externalRouter = Router();
 
@@ -247,9 +248,18 @@ export const curatedExercises = [
 }));
 
 const equipmentOptions = ["all", "barbell", "dumbbell", "bodyweight"];
-const goalOptions = ["strength", "muscle", "general"];
+// "fullbody" is the Ganzkörper goal: balanced loading with a full-body split.
+const goalOptions = ["strength", "muscle", "general", "fullbody"];
+const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decodeEntities = (text) =>
+  text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] !== "#") return entities[code.toLowerCase()] ?? match;
+    const point = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    return Number.isInteger(point) && point > 31 && point < 0x10ffff ? String.fromCodePoint(point) : " ";
+  });
 const plainText = (value, max = 600) =>
-  String(value ?? "")
+  // Decode after removing tags so encoded markup stays inert text.
+  decodeEntities(String(value ?? "").replace(/<[^>]*>/g, ""))
     .replace(/<[^>]*>/g, "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
@@ -281,7 +291,7 @@ export function validateGeneratorInput(body) {
     errors.equipment =
       "Wähle alle Geräte, Langhantel, Kurzhanteln oder Körpergewicht.";
   if (!goalOptions.includes(body.goal))
-    errors.goal = "Wähle Kraft, Muskelaufbau oder allgemeine Fitness.";
+    errors.goal = "Wähle Kraft, Hypertrophie oder Ganzkörper als Trainingsziel.";
   return Object.keys(errors).length
     ? { errors }
     : {
@@ -339,11 +349,12 @@ function prescription(exercise, goal, easy = false) {
 // computed on the server, so the entire app works without credentials/network.
 export function generateRuleProgram(input) {
   const { prompt, daysPerWeek, equipment, goal } = input;
+  const ppl = /push[\s/-]*pull[\s/-]*leg/i.test(prompt);
   const lower = /unterkörper|beine|lower\s*body|leg\s*(day|focus|only)/i.test(
     prompt,
   );
   const upper = /oberkörper|upper\s*body|upper\s*(only|focus)/i.test(prompt);
-  const full = /ganzkörper|full[\s-]*body/i.test(prompt);
+  const full = goal === "fullbody" || /ganzkörper|full[\s-]*body/i.test(prompt);
   const beginner = /anfänger|einsteiger|beginner|leicht|wiedereinstieg/i.test(
     prompt,
   );
@@ -364,6 +375,11 @@ export function generateRuleProgram(input) {
   let days;
   if (lower && !upper) days = Array(daysPerWeek).fill("Lower");
   else if (upper && !lower) days = Array(daysPerWeek).fill("Upper");
+  else if (ppl && !full && daysPerWeek >= 3)
+    days = Array.from(
+      { length: daysPerWeek },
+      (_, day) => ["Push", "Pull", "Legs"][day % 3],
+    );
   else if (full || daysPerWeek <= 3)
     days = Array(daysPerWeek).fill("Full Body");
   else if (daysPerWeek === 6)
@@ -407,7 +423,9 @@ export function generateRuleProgram(input) {
     };
   });
   const focus =
-    lower && !upper
+    days[0] === "Push" && daysPerWeek < 6
+      ? "Push Pull Legs"
+      : lower && !upper
       ? "Lower Body"
       : upper && !lower
         ? "Upper Body"
@@ -420,10 +438,11 @@ export function generateRuleProgram(input) {
     strength: "Kraft",
     muscle: "Muskelaufbau",
     general: "Fitness",
+    fullbody: "Ganzkörper",
   }[goal];
   return {
     name: `${goalName} · ${focus} · ${daysPerWeek} Tage`,
-    description: `${daysPerWeek} Einheiten pro Woche für ${goalName.toLowerCase()}. ${beginner ? "Reduziertes Einstiegsvolumen. " : ""}${equipment === "bodyweight" ? "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante." : "Konservative Startgewichte: vor dem ersten Training anpassen. " + (goal === "strength" ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression." : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.")} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
+    description: `${daysPerWeek} Einheiten pro Woche für ${goal === "fullbody" ? "ausgewogenes Ganzkörpertraining" : goalName.toLowerCase()}. ${beginner ? "Reduziertes Einstiegsvolumen. " : ""}${equipment === "bodyweight" ? "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante." : "Konservative Startgewichte: vor dem ersten Training anpassen. " + (goal === "strength" ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression." : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.")} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
     routines,
   };
 }
@@ -530,6 +549,10 @@ export function mapWgerExercise(item) {
     bar_weight: equipment === "barbell" ? 20 : 0,
     description: plainText(data.description ?? translation?.description ?? ""),
     external_id: data.id ?? data.base_id ?? null,
+    category: plainText(data.category?.name ?? "", 40) || muscle_group,
+    equipment_labels: equipmentList
+      .map((entry) => plainText(entry?.name ?? "", 40))
+      .filter(Boolean),
   };
 }
 function inferMuscle(name) {
@@ -572,7 +595,12 @@ export function offlineSearch(query) {
         .includes(search),
     )
     .slice(0, 24)
-    .map(({ category, ...item }) => ({ ...item, external_id: null }));
+    .map(({ category, ...item }) => ({
+      ...item,
+      external_id: null,
+      category: item.muscle_group,
+      equipment_labels: [],
+    }));
 }
 
 externalRouter.get(
@@ -713,6 +741,12 @@ export function validateAIProgram(value, input) {
         item.target_reps_min !== item.target_reps_max
       )
         config.progression_type = "double";
+      // Double progression needs room between minimum and maximum.
+      else if (
+        config.progression_type === "double" &&
+        item.target_reps_min === item.target_reps_max
+      )
+        config.progression_type = "linear";
       return {
         ...config,
         target_sets: item.target_sets,
@@ -836,10 +870,108 @@ export function saveGeneratedProgram(specification) {
   })();
 }
 
+// Generated plans carry display metadata so the client can preview them.
+function previewProgram(specification) {
+  return {
+    ...specification,
+    routines: specification.routines.map((routine) => ({
+      ...routine,
+      exercises: routine.exercises.map((exercise) => {
+        const { muscle_group, equipment } = curatedExercises.find(
+          (entry) => entry.name === exercise.name,
+        );
+        return { ...exercise, muscle_group, equipment };
+      }),
+    })),
+  };
+}
+
+/**
+ * A preview travels through the client before it is saved, so it is validated
+ * again as untrusted input: catalog exercises only and the same prescription
+ * limits as the routine editor.
+ */
+export function validateProgramDraft(value) {
+  const errors = {};
+  const isObject = (item) =>
+    item !== null && typeof item === "object" && !Array.isArray(item);
+  if (!isObject(value))
+    return { errors: { program: "Bitte sende ein gültiges Programm." } };
+  const checkName = (field, raw, max) => {
+    const text = plainText(raw, max + 1);
+    if (typeof raw !== "string" || text.length < 3 || text.length > max)
+      errors[field] = `Der Name muss 3 bis ${max} Zeichen lang sein.`;
+    else if (!namePattern.test(text))
+      errors[field] =
+        "Bitte nur Buchstaben, Zahlen, Leerzeichen und einfache Satzzeichen verwenden.";
+    return text;
+  };
+  const name = checkName("program.name", value.name, 80);
+  if (value.description != null && typeof value.description !== "string")
+    errors["program.description"] = "Die Beschreibung muss ein Text sein.";
+  const catalog = allowedExercises("all");
+  const routines = [];
+  if (
+    !Array.isArray(value.routines) ||
+    value.routines.length < 1 ||
+    value.routines.length > 7
+  )
+    errors["program.routines"] = "Ein Programm benötigt 1 bis 7 Trainingstage.";
+  else
+    value.routines.forEach((routine, r) => {
+      const prefix = `routines.${r}`;
+      if (!isObject(routine)) {
+        errors[prefix] = "Ein Trainingstag muss ein JSON-Objekt sein.";
+        return;
+      }
+      const routineName = checkName(`${prefix}.name`, routine.name, 60);
+      const exercises = [];
+      if (
+        !Array.isArray(routine.exercises) ||
+        routine.exercises.length < 1 ||
+        routine.exercises.length > 20
+      )
+        errors[`${prefix}.exercises`] =
+          "Ein Trainingstag benötigt 1 bis 20 Übungen.";
+      else {
+        const used = new Set();
+        routine.exercises.forEach((item, e) => {
+          const key = `${prefix}.exercises.${e}`;
+          if (!isObject(item)) {
+            errors[key] = "Eine Übung muss ein JSON-Objekt sein.";
+            return;
+          }
+          if (!catalog.some((entry) => entry.name === item.name))
+            errors[`${key}.name`] =
+              "Nur Übungen aus dem Liftin’-Katalog können gespeichert werden.";
+          else if (used.has(item.name))
+            errors[`${key}.name`] =
+              "Eine Übung darf pro Trainingstag nur einmal vorkommen.";
+          used.add(item.name);
+          const { name: _name, muscle_group, equipment, exercise_id, ...config } =
+            item;
+          const result = validateRoutineExercise(config);
+          for (const [field, message] of Object.entries(result.errors))
+            errors[`${key}.${field}`] = message;
+          exercises.push({ name: item.name, ...result.data });
+        });
+      }
+      routines.push({ name: routineName, exercises });
+    });
+  return {
+    errors,
+    data: {
+      name,
+      description: plainText(value.description ?? "", 600),
+      routines,
+    },
+  };
+}
+
 externalRouter.post(
   "/ai/generate-routine",
   rateLimit("generate", 10, 10 * 60_000),
-  async (req, res, next) => {
+  async (req, res) => {
     const validation = validateGeneratorInput(req.body);
     if (validation.errors)
       return res.status(400).json({ errors: validation.errors });
@@ -858,14 +990,32 @@ externalRouter.post(
           "OpenAI ist gerade nicht verfügbar. Dein Programm wurde mit dem regelbasierten Generator erstellt.";
       }
     }
-    try {
-      specification ??= generateRuleProgram(input);
-      const program = saveGeneratedProgram(specification);
-      return res
-        .status(201)
-        .json({ program, source, fallback: source === "rules", message });
-    } catch (error) {
-      next(error);
-    }
+    specification ??= generateRuleProgram(input);
+    // Nothing is stored yet: the client shows a preview and saves it explicitly.
+    return res.json({
+      draft: previewProgram(specification),
+      source,
+      fallback: source === "rules",
+      message,
+    });
   },
 );
+
+externalRouter.post("/ai/save-program", (req, res) => {
+  const body = req.body ?? {};
+  const { errors, data } = validateProgramDraft(body.program);
+  if (body.activate !== undefined && typeof body.activate !== "boolean")
+    errors.activate = "activate muss true oder false sein.";
+  if (Object.keys(errors).length) return res.status(400).json({ errors });
+  const program = db.transaction(() => {
+    const saved = saveGeneratedProgram(data);
+    if (body.activate) {
+      db.prepare("UPDATE programs SET is_active = 0 WHERE is_active = 1").run();
+      db.prepare("UPDATE programs SET is_active = 1 WHERE id = ?").run(saved.id);
+    }
+    return saved;
+  })();
+  return res
+    .status(201)
+    .json({ program: { ...program, is_active: Boolean(body.activate) } });
+});

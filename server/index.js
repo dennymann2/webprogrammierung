@@ -11,11 +11,13 @@ import db, {
   createRoutine,
 } from "./db.js";
 import {
+  ROUTINE_DEFAULTS,
   validateExercise,
   validateRoutine,
   validateRoutineExercise,
   validateWorkout,
   routeId,
+  positiveId,
 } from "./validators.js";
 import { evaluateProgression, epley, sharesProgression } from "./progression.js";
 import { externalRouter } from "./external.js";
@@ -90,6 +92,38 @@ function linkedConfigs(programId, config) {
     .filter((sibling) => sharesProgression(sibling, config));
 }
 
+const exerciseByName = db.prepare(
+  "SELECT id FROM exercises WHERE name = ? COLLATE NOCASE",
+);
+const exerciseById = db.prepare("SELECT * FROM exercises WHERE id = ?");
+function insertExercise(data) {
+  const result = db
+    .prepare(
+      "INSERT INTO exercises(name,muscle_group,equipment,bar_weight,description) VALUES (@name,@muscle_group,@equipment,@bar_weight,@description)",
+    )
+    .run(data);
+  return exerciseById.get(result.lastInsertRowid);
+}
+// Persist a manual weight change to every config that shares its progression.
+function syncLinkedWeights(programId, config) {
+  for (const sibling of linkedConfigs(programId, config))
+    updateProgressionState.run(
+      config.current_weight,
+      config.failure_streak,
+      sibling.id,
+    );
+}
+const configColumns = Object.keys(ROUTINE_DEFAULTS).filter(
+  (key) => key !== "failure_streak",
+);
+const updateConfig = db.prepare(
+  `UPDATE routine_exercises SET ${configColumns.map((key) => `${key}=@${key}`).join(", ")}, sort_order=@sort_order WHERE id=@id`,
+);
+const insertConfig = db.prepare(
+  `INSERT INTO routine_exercises (routine_id, exercise_id, sort_order, failure_streak, ${configColumns.join(",")})
+  VALUES (@routine_id, @exercise_id, @sort_order, 0, ${configColumns.map((key) => `@${key}`).join(",")})`,
+);
+
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.get("/api/bootstrap", (_req, res) =>
   res.json({
@@ -126,26 +160,11 @@ app.get("/api/analytics", (_req, res) => {
 app.post("/api/exercises", (req, res) => {
   const { data, errors } = validateExercise(req.body);
   if (Object.keys(errors).length) return invalid(res, errors);
-  if (
-    db
-      .prepare("SELECT id FROM exercises WHERE name = ? COLLATE NOCASE")
-      .get(data.name)
-  )
+  if (exerciseByName.get(data.name))
     return invalid(res, {
       name: "Eine Übung mit diesem Namen existiert bereits.",
     });
-  const result = db
-    .prepare(
-      "INSERT INTO exercises(name,muscle_group,equipment,bar_weight) VALUES (@name,@muscle_group,@equipment,@bar_weight)",
-    )
-    .run(data);
-  res
-    .status(201)
-    .json(
-      db
-        .prepare("SELECT * FROM exercises WHERE id = ?")
-        .get(result.lastInsertRowid),
-    );
+  res.status(201).json(insertExercise(data));
 });
 app.post("/api/routines", (req, res) => {
   const { data, errors } = validateRoutine(req.body);
@@ -165,6 +184,100 @@ app.post("/api/routines", (req, res) => {
   });
   if (Object.keys(errors).length) return invalid(res, errors);
   res.status(201).json(createRoutine(data));
+});
+// Full routine edit: rename, reorder, change, add and remove exercises at once.
+// Kept exercises preserve their failure streak; history is never touched.
+app.put("/api/routines/:id", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  const routine = getRoutine(id);
+  if (!routine) return notFound(res, "Die Routine");
+  const { data, errors } = validateRoutine(req.body, { requireProgram: false });
+  if (Object.keys(errors).length) return invalid(res, errors);
+  data.exercises.forEach((exercise, index) => {
+    if (!exerciseById.get(exercise.exercise_id))
+      errors[`exercises.${index}.exercise_id`] =
+        "Die gewählte Übung existiert nicht.";
+  });
+  if (Object.keys(errors).length) return invalid(res, errors);
+  db.transaction(() => {
+    db.prepare("UPDATE routines SET name = ? WHERE id = ?").run(data.name, id);
+    const existing = new Map(
+      routine.exercises.map((exercise) => [exercise.exercise_id, exercise]),
+    );
+    const kept = new Set(data.exercises.map((exercise) => exercise.exercise_id));
+    for (const exercise of routine.exercises)
+      if (!kept.has(exercise.exercise_id))
+        db.prepare("DELETE FROM routine_exercises WHERE id = ?").run(
+          exercise.id,
+        );
+    data.exercises.forEach((exercise, sort_order) => {
+      const previous = existing.get(exercise.exercise_id);
+      let configId = previous?.id;
+      if (previous) updateConfig.run({ ...exercise, sort_order, id: previous.id });
+      else
+        configId = Number(
+          insertConfig.run({ ...exercise, sort_order, routine_id: id })
+            .lastInsertRowid,
+        );
+      syncLinkedWeights(routine.program_id, {
+        ...exercise,
+        id: configId,
+        failure_streak: previous?.failure_streak ?? 0,
+      });
+    });
+  })();
+  res.json(getRoutine(id));
+});
+// Append one exercise to a routine: an existing catalog entry or a new custom
+// exercise, which is created in the same transaction.
+app.post("/api/routines/:id/exercises", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  const routine = getRoutine(id);
+  if (!routine) return notFound(res, "Die Routine");
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const { exercise: custom, ...config } = body;
+  const result = validateRoutineExercise(config);
+  const errors = { ...result.errors };
+  let newExercise = null;
+  if (custom !== undefined) {
+    delete errors.exercise_id;
+    const validated = validateExercise(custom);
+    for (const [key, value] of Object.entries(validated.errors))
+      errors[`exercise.${key}`] = value;
+    if (!validated.errors.name && exerciseByName.get(validated.data.name))
+      errors["exercise.name"] = "Eine Übung mit diesem Namen existiert bereits.";
+    newExercise = validated.data;
+  } else if (!errors.exercise_id) {
+    if (!positiveId(config.exercise_id) || !exerciseById.get(config.exercise_id))
+      errors.exercise_id = "Die gewählte Übung existiert nicht.";
+    else if (
+      routine.exercises.some((item) => item.exercise_id === config.exercise_id)
+    )
+      errors.exercise_id = "Diese Übung ist bereits Teil der Routine.";
+  }
+  if (Object.keys(errors).length) return invalid(res, errors);
+  db.transaction(() => {
+    const exercise_id = newExercise
+      ? insertExercise(newExercise).id
+      : result.data.exercise_id;
+    const configId = Number(
+      insertConfig.run({
+        ...result.data,
+        exercise_id,
+        routine_id: id,
+        sort_order: routine.exercises.length,
+      }).lastInsertRowid,
+    );
+    syncLinkedWeights(routine.program_id, {
+      ...result.data,
+      exercise_id,
+      id: configId,
+      failure_streak: 0,
+    });
+  })();
+  res.status(201).json(getRoutine(id));
 });
 app.patch("/api/routine-exercises/:id", (req, res) => {
   const id = validId(req, res);
@@ -186,16 +299,11 @@ app.patch("/api/routine-exercises/:id", (req, res) => {
     const { program_id } = db
       .prepare("SELECT program_id FROM routines WHERE id = ?")
       .get(existing.routine_id);
-    for (const sibling of linkedConfigs(program_id, {
+    syncLinkedWeights(program_id, {
       ...data,
       id,
       exercise_id: existing.exercise_id,
-    }))
-      updateProgressionState.run(
-        data.current_weight,
-        data.failure_streak,
-        sibling.id,
-      );
+    });
   })();
   res.json(
     getRoutine(existing.routine_id).exercises.find(

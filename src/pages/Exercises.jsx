@@ -1,14 +1,7 @@
 import React, { useCallback, useState } from "react";
-import {
-  ArrowDownToLine,
-  Check,
-  Database,
-  Globe2,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Globe2, Plus, Search, X } from "lucide-react";
 import { api, equipmentNames, muscleNames } from "../lib";
+import { validateName } from "../utils/routineValidation";
 import {
   Button,
   Empty,
@@ -19,56 +12,16 @@ import {
   PageTitle,
 } from "../components";
 
-export default function Exercises({ data, refresh, notify }) {
+export default function Exercises({ data, refresh, notify, onOpenWger }) {
   const [query, setQuery] = useState(""),
     [group, setGroup] = useState("all"),
-    [modal, setModal] = useState(false),
-    [external, setExternal] = useState(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(null),
-    [saving, setSaving] = useState(null);
+    [modal, setModal] = useState(false);
   const close = useCallback(() => setModal(false), []);
   const visible = data.exercises.filter(
     (ex) =>
       ex.name.toLowerCase().includes(query.toLowerCase()) &&
       (group === "all" || ex.muscle_group === group),
   );
-  const searchExternal = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      setExternal(
-        await api(
-          `/external/wger?query=${encodeURIComponent(query || "press")}`,
-        ),
-      );
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const importExercise = async (ex) => {
-    setSaving(ex.name);
-    setError(null);
-    try {
-      await api("/exercises", {
-        method: "POST",
-        body: {
-          name: ex.name,
-          muscle_group: ex.muscle_group,
-          equipment: ex.equipment,
-          bar_weight: ex.bar_weight || 0,
-        },
-      });
-      await refresh();
-      notify(`${ex.name} zum Katalog hinzugefügt.`);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setSaving(null);
-    }
-  };
   return (
     <>
       <PageTitle
@@ -98,13 +51,8 @@ export default function Exercises({ data, refresh, notify }) {
             </button>
           )}
         </div>
-        <Button
-          className="secondary"
-          icon={Globe2}
-          busy={busy}
-          onClick={searchExternal}
-        >
-          Wger durchsuchen
+        <Button className="secondary" icon={Globe2} onClick={onOpenWger}>
+          In Wger suchen
         </Button>
       </div>
       <div className="filter-tabs" aria-label="Muskelgruppe">
@@ -124,7 +72,6 @@ export default function Exercises({ data, refresh, notify }) {
           </button>
         ))}
       </div>
-      <ErrorBox error={error} />
       <div className="exercise-catalog">
         {visible.map((ex) => (
           <article className="catalog-item" key={ex.id}>
@@ -135,6 +82,11 @@ export default function Exercises({ data, refresh, notify }) {
                 {muscleNames[ex.muscle_group]} <span>·</span>{" "}
                 {equipmentNames[ex.equipment]}
               </p>
+              {ex.description && (
+                <p className="catalog-description" title={ex.description}>
+                  {ex.description}
+                </p>
+              )}
             </div>
             <span className="subtle-tag">
               {ex.equipment === "barbell"
@@ -149,72 +101,23 @@ export default function Exercises({ data, refresh, notify }) {
       {!visible.length && (
         <Empty
           title="Noch keine passende Übung."
-          text="Lege eine neue Übung an oder suche in der Wger-Datenbank."
+          text="Lege eine neue Übung an oder suche im Wger Explorer."
         />
-      )}
-      {external && (
-        <section className="external-results panel">
-          <div className="panel-title">
-            <h2>
-              <Globe2 size={20} />
-              Wger-Suchergebnisse
-            </h2>
-            <button
-              className="icon-button"
-              aria-label="Suchergebnisse schließen"
-              onClick={() => setExternal(null)}
-            >
-              <X size={20} />
-            </button>
-          </div>
-          <p className="info-box">
-            <Database size={17} />
-            {external.fallback
-              ? "Offline-Fallback: Die Live-API ist gerade nicht erreichbar. Diese Ergebnisse stammen aus dem lokalen Ersatzkatalog."
-              : "Live-Ergebnisse aus der öffentlichen Wger-Datenbank."}
-          </p>
-          {(external.exercises || []).map((ex, i) => {
-            const exists = data.exercises.some(
-              (e) => e.name.toLowerCase() === ex.name.toLowerCase(),
-            );
-            return (
-              <div className="external-row" key={`${ex.name}-${i}`}>
-                <div className="grow">
-                  <strong>{ex.name}</strong>
-                  <span className="small muted">
-                    {muscleNames[ex.muscle_group]} ·{" "}
-                    {equipmentNames[ex.equipment]}
-                  </span>
-                </div>
-                <Button
-                  className="secondary compact"
-                  disabled={exists}
-                  busy={saving === ex.name}
-                  icon={exists ? Check : Plus}
-                  onClick={() => importExercise(ex)}
-                >
-                  {exists ? "Im Katalog" : "Übernehmen"}
-                </Button>
-              </div>
-            );
-          })}
-          {!external.exercises?.length && (
-            <Empty
-              title="Keine externen Treffer."
-              text="Probiere einen englischen Suchbegriff wie squat oder press."
-            />
-          )}
-        </section>
       )}
       {modal && (
         <Modal title="Deine neue Übung" onClose={close}>
-          <ExerciseForm refresh={refresh} notify={notify} close={close} />
+          <ExerciseForm
+            catalog={data.exercises}
+            refresh={refresh}
+            notify={notify}
+            close={close}
+          />
         </Modal>
       )}
     </>
   );
 }
-function ExerciseForm({ refresh, notify, close }) {
+function ExerciseForm({ catalog, refresh, notify, close }) {
   const [form, setForm] = useState({
       name: "",
       muscle_group: "Chest",
@@ -222,7 +125,16 @@ function ExerciseForm({ refresh, notify, close }) {
       bar_weight: 20,
     }),
     [error, setError] = useState(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [touched, setTouched] = useState(false);
+  const nameError =
+    validateName(form.name, { label: "Übungsname" }) ||
+    (catalog.some(
+      (ex) => ex.name.toLowerCase() === form.name.trim().toLowerCase(),
+    )
+      ? "Eine Übung mit diesem Namen existiert bereits."
+      : null);
+  const visibleNameError = (touched && nameError) || error?.errors?.name;
   const update = (key, value) =>
     setForm((v) => ({
       ...v,
@@ -233,6 +145,8 @@ function ExerciseForm({ refresh, notify, close }) {
     }));
   const submit = async (e) => {
     e.preventDefault();
+    setTouched(true);
+    if (nameError) return;
     setBusy(true);
     setError(null);
     try {
@@ -250,16 +164,19 @@ function ExerciseForm({ refresh, notify, close }) {
     }
   };
   return (
-    <form onSubmit={submit} className="form-stack">
-      <Field label="Übungsname" error={error?.errors?.name}>
+    <form onSubmit={submit} className="form-stack" noValidate>
+      <Field label="Übungsname" error={visibleNameError} hint="3–60 Zeichen">
         <input
           autoFocus
-          required
-          minLength="3"
-          maxLength="60"
+          maxLength="80"
           placeholder="z. B. Seated Cable Row"
           value={form.name}
-          onChange={(e) => update("name", e.target.value)}
+          aria-invalid={visibleNameError ? "true" : "false"}
+          className={visibleNameError ? "border-red-500" : ""}
+          onChange={(e) => {
+            setTouched(true);
+            update("name", e.target.value);
+          }}
         />
       </Field>
       <div className="form-grid">

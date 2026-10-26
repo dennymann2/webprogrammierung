@@ -140,7 +140,7 @@ export default function HomeDashboard() {
         {guideOpen && <div id="home-guide-content" className="home-guide-content">
           <OneTapDemo />
           <ProgressionGuide exercise={routine?.exercises[0]} />
-          <div className="home-guide-step"><div className="home-step-heading"><span className="home-step-number home-number">03</span><h3>Smarte Gym-Tools</h3></div><p>Weniger rechnen, mehr trainieren. Die passenden Helfer sind nur einen Tap entfernt.</p><div className="home-tool-links"><button onClick={() => setTool("plates")}><Calculator size={17} /><span>Scheibenrechner</span><ChevronRight size={16} /></button><button onClick={() => setTool("warmup")}><Flame size={17} /><span>Aufwärmrechner</span><ChevronRight size={16} /></button><Link to="/routines?tool=ai"><Sparkles size={17} /><span>KI-Trainingsplaner</span><ChevronRight size={16} /></Link></div></div>
+          <div className="home-guide-step"><div className="home-step-heading"><span className="home-step-number home-number">03</span><h3>Smarte Gym-Tools</h3></div><p>Weniger rechnen, mehr trainieren. Die passenden Helfer sind nur einen Tap entfernt.</p><div className="home-tool-links"><button onClick={() => setTool("plates")}><Calculator size={17} /><span>Scheibenrechner</span><ChevronRight size={16} /></button><button onClick={() => setTool("warmup")}><Flame size={17} /><span>Aufwärmrechner</span><ChevronRight size={16} /></button><Link to="/routines?tab=ai"><Sparkles size={17} /><span>KI-Trainingsplaner</span><ChevronRight size={16} /></Link></div></div>
         </div>}
       </section>
 

@@ -16,6 +16,11 @@ export const EQUIPMENT = [
 export const PROGRESSION_TYPES = ["linear", "double", "amrap", "none"];
 export const SET_TYPES = ["warmup", "working", "amrap", "dropset"];
 
+export const WEIGHT_STEP_MESSAGE =
+  "Gewicht muss in 0.25-kg-Schritten angegeben werden";
+export const DOUBLE_RANGE_MESSAGE =
+  "Bei Double Progression muss die maximale Wiederholungszahl größer als das Minimum sein (z.B. 8 bis 12).";
+
 export const ROUTINE_DEFAULTS = {
   target_sets: 3,
   target_reps_min: 8,
@@ -32,7 +37,7 @@ export const ROUTINE_DEFAULTS = {
 
 const object = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}\s'’().,&+\-/·–—]*$/u;
+export const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}\s'’().,&+\-/·–—]*$/u;
 export const positiveId = (value) =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 export const routeId = (value) =>
@@ -85,6 +90,10 @@ export function validateExercise(input) {
   if (input.equipment !== "barbell" && bar_weight !== 0)
     errors.bar_weight =
       "Nur Langhantelübungen dürfen ein Hantelgewicht besitzen.";
+  const description = input.description ?? "";
+  if (typeof description !== "string" || description.length > 600)
+    errors.description =
+      "Die Beschreibung darf höchstens 600 Zeichen enthalten.";
   return {
     errors,
     data: {
@@ -92,6 +101,10 @@ export function validateExercise(input) {
       muscle_group: input.muscle_group,
       equipment: input.equipment,
       bar_weight,
+      description:
+        typeof description === "string"
+          ? description.replace(/<[^>]*>/g, "").trim()
+          : "",
     },
   };
 }
@@ -113,20 +126,22 @@ export function validateRoutineExercise(input, existing = null) {
   number(errors, "target_sets", data.target_sets, 1, 15, true);
   number(errors, "target_reps_min", data.target_reps_min, 1, 100, true);
   number(errors, "target_reps_max", data.target_reps_max, 1, 100, true);
-  if (
-    !errors.target_reps_min &&
-    !errors.target_reps_max &&
-    data.target_reps_min > data.target_reps_max
-  )
-    errors.target_reps_max =
-      "Das Maximum muss mindestens dem Minimum entsprechen.";
+  if (!errors.target_reps_min && !errors.target_reps_max) {
+    if (
+      data.progression_type === "double" &&
+      data.target_reps_min >= data.target_reps_max
+    )
+      errors.target_reps_max = DOUBLE_RANGE_MESSAGE;
+    else if (data.target_reps_min > data.target_reps_max)
+      errors.target_reps_max =
+        "Das Maximum muss mindestens dem Minimum entsprechen.";
+  }
   if (
     number(errors, "current_weight", data.current_weight, 0, 500) &&
     Math.abs(data.current_weight * 4 - Math.round(data.current_weight * 4)) >
       1e-8
   )
-    errors.current_weight =
-      "Das Gewicht muss in Schritten von 0,25 kg angegeben werden.";
+    errors.current_weight = WEIGHT_STEP_MESSAGE;
   number(errors, "weight_increment", data.weight_increment, 0.5, 25);
   if (
     !errors.weight_increment &&
@@ -136,7 +151,7 @@ export function validateRoutineExercise(input, existing = null) {
   )
     errors.weight_increment =
       "Die Steigerung muss in Schritten von 0,25 kg angegeben werden.";
-  number(errors, "rest_success_sec", data.rest_success_sec, 0, 1800, true);
+  number(errors, "rest_success_sec", data.rest_success_sec, 10, 600, true);
   number(errors, "rest_fail_sec", data.rest_fail_sec, 0, 1800, true);
   number(errors, "deload_threshold", data.deload_threshold, 1, 20, true);
   number(errors, "deload_percent", data.deload_percent, 1, 90);
@@ -151,12 +166,13 @@ export function validateRoutineExercise(input, existing = null) {
   return { errors, data };
 }
 
-export function validateRoutine(input) {
+/** New routines need a program; full updates (PUT) keep the existing one. */
+export function validateRoutine(input, { requireProgram = true } = {}) {
   const errors = {};
   if (!object(input))
     return { errors: { body: "Ein JSON-Objekt ist erforderlich." } };
-  name(errors, "name", input.name, 3, 80);
-  if (!positiveId(input.program_id))
+  name(errors, "name", input.name, 3, 60);
+  if (requireProgram && !positiveId(input.program_id))
     errors.program_id = "Bitte ein gültiges Programm auswählen.";
   const exercises = [];
   if (

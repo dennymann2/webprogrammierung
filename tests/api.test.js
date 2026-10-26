@@ -556,34 +556,66 @@ describe("Liftin API integration", { concurrency: false }, () => {
     assert.equal((await bootstrap()).workouts.length, after.workouts.length);
   });
 
-  test("the local generator persists an equipment-compatible program without an API key", async () => {
+  test("the local generator returns an equipment-compatible preview without saving it", async () => {
     const before = await bootstrap();
     const result = await request("/ai/generate-routine", "POST", {
       prompt: "Einsteiger Ganzkörpertraining ohne Geräte",
       daysPerWeek: 3,
       equipment: "bodyweight",
-      goal: "general",
+      goal: "fullbody",
     });
-    assert.equal(result.status, 201, JSON.stringify(result.data));
+    assert.equal(result.status, 200, JSON.stringify(result.data));
     assert.equal(result.data.source, "rules");
     assert.equal(result.data.fallback, true);
-    assert.equal(result.data.program.routines.length, 3);
-    for (const routine of result.data.program.routines) {
+    assert.equal(result.data.draft.routines.length, 3);
+    for (const routine of result.data.draft.routines) {
       assert.ok(routine.exercises.length >= 3);
       assert.ok(
         routine.exercises.every(
           (exercise) =>
             exercise.equipment === "bodyweight" &&
-            exercise.current_weight === 0,
+            exercise.current_weight === 0 &&
+            exercise.progression_type,
         ),
       );
     }
+    assert.deepEqual((await bootstrap()).programs, before.programs);
+  });
+
+  test("saving a generated preview validates it again, stores and activates the program", async () => {
+    const before = await bootstrap();
+    const { data } = await request("/ai/generate-routine", "POST", {
+      prompt: "3 Tage Push Pull Legs mit Fokus auf Bankdrücken und Schultern",
+      daysPerWeek: 3,
+      equipment: "all",
+      goal: "muscle",
+    });
+    assert.deepEqual(
+      data.draft.routines.map((routine) => routine.name.split(" ")[0]),
+      ["Push", "Pull", "Legs"],
+    );
+    const tampered = structuredClone(data.draft);
+    tampered.routines[0].exercises[0].current_weight = 81.3;
+    tampered.routines[0].exercises[1].name = "<script>Unknown</script>";
+    const rejected = await request("/ai/save-program", "POST", {
+      program: tampered,
+      activate: true,
+    });
+    assertValidation(rejected, "current_weight");
+    assert.ok(rejected.data.errors["routines.0.exercises.1.name"]);
+    assert.deepEqual((await bootstrap()).programs, before.programs);
+
+    const saved = await request("/ai/save-program", "POST", {
+      program: data.draft,
+      activate: true,
+    });
+    assert.equal(saved.status, 201, JSON.stringify(saved.data));
     const after = await bootstrap();
     assert.equal(after.programs.length, before.programs.length + 1);
-    assert.equal(activeProgram(after).id, activeProgram(before).id);
-    assert.ok(
-      after.programs.some((program) => program.id === result.data.program.id),
-    );
+    assert.equal(activeProgram(after).id, saved.data.program.id);
+    assert.equal(activeProgram(after).routines.length, 3);
+    // Restore the original active program for the remaining tests.
+    await request(`/programs/${activeProgram(before).id}/activate`, "POST");
   });
 
   test("invalid generator input returns field errors and does not create a program", async () => {
@@ -694,6 +726,111 @@ describe("Liftin API integration", { concurrency: false }, () => {
       bar_weight: 20,
       description: "Lay down on a bench.",
       external_id: 73,
+      category: "Chest",
+      equipment_labels: ["Barbell"],
     });
+  });
+  test("double progression needs a real rep range and rest times stay between 10 and 600 seconds", async () => {
+    const routine = activeProgram(await bootstrap()).routines[0];
+    const id = routine.exercises[0].id;
+    const doubleRange = await request(`/routine-exercises/${id}`, "PATCH", {
+      progression_type: "double",
+      target_reps_min: 10,
+      target_reps_max: 10,
+    });
+    assertValidation(doubleRange, "target_reps_max");
+    assert.match(doubleRange.data.errors.target_reps_max, /Double Progression/);
+    assertValidation(
+      await request(`/routine-exercises/${id}`, "PATCH", { current_weight: 81.3 }),
+      "current_weight",
+    );
+    for (const rest_success_sec of [5, 601, 30.5])
+      assertValidation(
+        await request(`/routine-exercises/${id}`, "PATCH", { rest_success_sec }),
+        "rest_success_sec",
+      );
+    // Linear progression may use a fixed rep target.
+    await patchConfig(id, {
+      progression_type: "linear",
+      target_reps_min: 5,
+      target_reps_max: 5,
+      rest_success_sec: 600,
+    });
+  });
+
+  test("a routine can be renamed, reordered and changed in one validated update", async () => {
+    const data = await bootstrap();
+    const program = data.programs.find((item) => !item.is_active);
+    const routine = program.routines[0];
+    const [first, second, ...rest] = routine.exercises;
+    const config = ({ id, routine_id, name, muscle_group, equipment, bar_weight, sort_order, failure_streak, ...values }) => values;
+    const body = {
+      name: "Upper A · Bearbeitet",
+      exercises: [
+        { ...config(second), current_weight: 52.5 },
+        config(first),
+        ...rest.slice(0, -1).map(config),
+      ],
+    };
+    const invalid = await request(`/routines/${routine.id}`, "PUT", {
+      ...body,
+      name: "ab",
+    });
+    assertValidation(invalid, "name");
+    assert.deepEqual((await bootstrap()).programs, data.programs);
+    const result = await request(`/routines/${routine.id}`, "PUT", body);
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.name, "Upper A · Bearbeitet");
+    assert.deepEqual(
+      result.data.exercises.map((exercise) => exercise.exercise_id),
+      body.exercises.map((exercise) => exercise.exercise_id),
+    );
+    assert.equal(result.data.exercises[0].current_weight, 52.5);
+    assert.equal(result.data.exercises[0].id, second.id);
+  });
+
+  test("a custom exercise and its progression rule are added to a routine atomically", async () => {
+    const data = await bootstrap();
+    const routine = data.programs.find((item) => !item.is_active).routines[1];
+    const config = {
+      target_sets: 3,
+      target_reps_min: 10,
+      target_reps_max: 15,
+      current_weight: 12.5,
+      progression_type: "double",
+      weight_increment: 1,
+      rest_success_sec: 75,
+    };
+    const invalid = await request(`/routines/${routine.id}/exercises`, "POST", {
+      ...config,
+      target_reps_max: 10,
+      exercise: { name: "Cable Kickback", muscle_group: "Legs", equipment: "cable" },
+    });
+    assertValidation(invalid, "target_reps_max");
+    assert.ok(
+      !(await bootstrap()).exercises.some((item) => item.name === "Cable Kickback"),
+    );
+    const result = await request(`/routines/${routine.id}/exercises`, "POST", {
+      ...config,
+      exercise: {
+        name: "Cable Kickback",
+        muscle_group: "Legs",
+        equipment: "cable",
+        description: "Hüfte strecken.",
+      },
+    });
+    assert.equal(result.status, 201, JSON.stringify(result.data));
+    const added = result.data.exercises.at(-1);
+    assert.equal(added.name, "Cable Kickback");
+    assert.equal(added.rest_success_sec, 75);
+    const duplicate = await request(`/routines/${routine.id}/exercises`, "POST", {
+      ...config,
+      exercise_id: added.exercise_id,
+    });
+    assertValidation(duplicate, "exercise_id");
+    const catalogEntry = (await bootstrap()).exercises.find(
+      (item) => item.name === "Cable Kickback",
+    );
+    assert.equal(catalogEntry.description, "Hüfte strecken.");
   });
 });

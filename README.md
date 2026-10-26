@@ -51,6 +51,8 @@ Zum Zurücksetzen der Demo den Server beenden, `server/liftin.db` und gegebenenf
 ## Aufbau
 
 - `src/`: React-SPA mit Trainingsansicht, Programmen, Übungskatalog, Historie und Analytics; Tailwind und CSS übernehmen die Gestaltung.
+- `src/pages/RoutinesPage.jsx`: Reiter für Programme & Routinen, Übungsbibliothek sowie die beiden externen Schnittstellen (Wger Explorer, AI Generator).
+- `src/components/routines/RoutineExerciseModal.jsx`: Formular für neue Routinen, eigene Übungen und Progressionsregeln mit Echtzeit-Validierung (`src/utils/routineValidation.js`) und Banner für serverseitige HTTP-400-Fehler.
 - `server/db.js`: SQLite-Schema, Fremdschlüssel und einmaliges Seeding. Programme enthalten Routinen, Routinen enthalten konfigurierte Übungen; abgeschlossene Trainings und deren Sätze werden getrennt gespeichert.
 - `server/index.js`: Express-API und transaktionaler Trainingsabschluss mit automatischer Progression und PR-Erkennung.
 - `server/progression.js`: nachvollziehbare Progressionsregeln und Epley-Berechnung.
@@ -76,7 +78,7 @@ curl -X PATCH http://localhost:3001/api/routine-exercises/1 \
   -d '{"current_weight":80,"target_sets":5,"target_reps_min":5,"target_reps_max":5,"progression_type":"linear","weight_increment":2.5}'
 ```
 
-Eine neue Routine wird mit `POST /api/routines` angelegt. Sie gehört zu einem vorhandenen Programm und enthält die Konfigurationen vorhandener Übungen:
+Eine neue Routine wird mit `POST /api/routines` angelegt. `PUT /api/routines/:id` ersetzt Name, Reihenfolge und Übungen einer Routine in einem Schritt; `POST /api/routines/:id/exercises` fügt eine Katalogübung (`exercise_id`) oder eine neue eigene Übung (`exercise: { name, muscle_group, equipment }`) samt Progressionsregel hinzu. Sie gehört zu einem vorhandenen Programm und enthält die Konfigurationen vorhandener Übungen:
 
 ```json
 {
@@ -125,12 +127,12 @@ Ungültige Daten ergeben **HTTP 400** mit konkreten deutschen Meldungen:
 ```json
 {
   "errors": {
-      "current_weight": "Das Gewicht muss in Schritten von 0,25 kg angegeben werden."
+      "current_weight": "Gewicht muss in 0.25-kg-Schritten angegeben werden"
   }
 }
 ```
 
-Übungsnamen haben 3–60 Zeichen und dürfen keine Injection-Zeichen enthalten. Gewichte liegen zwischen 0 und 500 kg in 0,25-kg-Schritten, Sätze zwischen 1 und 15, Wiederholungsgrenzen zwischen 1 und 100 mit `min <= max` und Steigerungen zwischen 0,5 und 25 kg.
+Übungs- und Routinennamen haben 3–60 Zeichen und dürfen keine Injection-Zeichen enthalten. Gewichte liegen zwischen 0 und 500 kg in 0,25-kg-Schritten, Sätze zwischen 1 und 15, Wiederholungsgrenzen zwischen 1 und 100 mit `min <= max` (bei Double Progression `min < max`), Steigerungen zwischen 0,5 und 25 kg und die Pause nach erfolgreichen Sätzen zwischen 10 und 600 Sekunden. Das Frontend prüft dieselben Regeln bereits während der Eingabe.
 
 ## Automatische Progression
 
@@ -156,8 +158,10 @@ curl 'http://localhost:3001/api/external/wger?query=squat'
 
 curl -X POST http://localhost:3001/api/ai/generate-routine \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"Einfacher Plan für den Muskelaufbau","daysPerWeek":3,"equipment":"all","goal":"muscle"}'
+  -d '{"prompt":"3 Tage Push Pull Legs mit Fokus auf Bankdrücken","daysPerWeek":3,"equipment":"all","goal":"muscle"}'
 ```
+
+`goal` ist `strength` (Kraft / Powerlifting), `muscle` (Hypertrophie) oder `fullbody` (Ganzkörper). Die Antwort enthält nur eine Vorschau (`draft`) und speichert noch nichts. `POST /api/ai/save-program` mit `{ "program": draft, "activate": true }` prüft den Plan erneut, speichert ihn und setzt ihn als aktives Programm.
 
 Die Übungssuche fragt live die öffentliche Wger-API ab (`/api/v2/exerciseinfo/?name__search=…&language=2`; der frühere Endpunkt `/exercise/search/` wurde von Wger entfernt). Ist sie nicht erreichbar, liefert der Server gekennzeichnete lokale Ergebnisse. Die App bleibt nutzbar, wenn im Prüfungsraum keine Internetverbindung besteht.
 
@@ -166,7 +170,7 @@ Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Program
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 37 automatisierte Tests (Integration und Reducer) für Datenbank, API, Validierung, Progression, PRs, Idempotenz und Offline-Fallback.
+- 53 automatisierte Tests (Integration, Reducer und Formularvalidierung) für Datenbank, API, Validierung, Progression, PRs, Idempotenz und Offline-Fallback.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
 - Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.
