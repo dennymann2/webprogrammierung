@@ -5,8 +5,8 @@ import {
   CalendarDays, Check, ChevronDown, ChevronRight, Dumbbell,
   Flame, Play, RotateCcw, Sparkles, Timer, TrendingUp, Trophy,
 } from "lucide-react";
-import { Modal } from "../components";
-import SetCircle from "../components/SetCircle";
+import GymCalculatorModal from "../components/workout/GymCalculatorModal";
+import SetCircle from "../components/workout/SetCircle";
 import { useWorkout } from "../context/WorkoutContext";
 import { cycleSet } from "../context/workoutReducer";
 import { sharesProgression } from "../../server/progression.js";
@@ -15,7 +15,6 @@ import "../home.css";
 
 const demoInitialSet = { targetReps: 5, completedReps: null, status: "pending" };
 const weekDayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const plateSizes = [25, 20, 15, 10, 5, 2.5, 1.25];
 
 function latestIncrease(exercise, routine, routines, history, summary) {
   if (!routine) return null;
@@ -150,7 +149,7 @@ export default function HomeDashboard() {
         {records.length ? <div className="home-records-list">{records.map((record) => <Link to={`/history?workout=${record.workout_log_id}`} className="home-record" key={record.exercise_id}><div className="home-record-info"><strong>{record.exercise_name}</strong><span>{date(record.completed_at)} · neuer 1RM-Bestwert</span></div><div className="home-record-value"><strong className="home-number">{number(record.weight)} <small>kg</small><span> × </span>{record.completed_reps}</strong><span className="home-record-badge"><Trophy size={11} /> PR</span></div></Link>)}</div> : <div className="home-no-records"><Trophy size={23} /><div><strong>Hier beginnt deine persönliche Bestleistung.</strong><p>Nach deinem ersten Workout siehst du hier deine neuen Rekorde.</p></div></div>}
       </section>
 
-      {tool && <GymCalculator type={tool} initialWeight={routine?.exercises[0]?.current_weight ?? 60} initialBarWeight={routine?.exercises[0]?.bar_weight ?? 20} onClose={() => setTool(null)} />}
+      {tool && <GymCalculatorModal initialTab={tool} initialWeight={routine?.exercises[0]?.current_weight ?? 60} initialBarWeight={routine?.exercises[0]?.bar_weight || 20} onClose={() => setTool(null)} />}
     </div>
   );
 }
@@ -178,7 +177,7 @@ function OneTapDemo() {
     setDeadline(seconds ? Date.now() + seconds * 1000 : null);
   };
   const reset = () => { setSet(demoInitialSet); setDeadline(null); setRemaining(0); };
-  return <div className="home-guide-step home-tap-guide"><div className="home-step-heading"><span className="home-step-number home-number">01</span><h3>One-Tap Tracking</h3></div><p>Ein Tap: Satz geschafft und Pause startet. Jeder weitere Tap reduziert die Wiederholungen.</p><div className="home-demo"><SetCircle set={set} onClick={handleClick} label="Testsatz" /><div className="home-demo-copy"><strong>{set.status === "pending" ? "Probier’s aus" : set.status === "success" ? "Satz geschafft!" : <><b className="home-number">{set.completedReps}</b> von <b className="home-number">5</b> geschafft</>}</strong><span>{set.status === "pending" ? <>Ziel: <b className="home-number">5</b> Wiederholungen</> : <><Timer size={13} /> <b className="home-number">{time(remaining)}</b> {remaining ? "Pause" : "Pause vorbei"}</>}</span></div><button className="home-demo-reset" onClick={reset} aria-label="Testsatz zurücksetzen" title="Zurücksetzen"><RotateCcw size={16} /></button></div><p className="home-demo-hint">Demo · Dein Trainingslog bleibt unverändert.</p></div>;
+  return <div className="home-guide-step home-tap-guide"><div className="home-step-heading"><span className="home-step-number home-number">01</span><h3>One-Tap Tracking</h3></div><p>Ein Tap: Satz geschafft und Pause startet. Jeder weitere Tap reduziert die Wiederholungen.</p><div className="home-demo"><SetCircle set={set} onTap={handleClick} label="Testsatz" /><div className="home-demo-copy"><strong>{set.status === "pending" ? "Probier’s aus" : set.status === "success" ? "Satz geschafft!" : <><b className="home-number">{set.completedReps}</b> von <b className="home-number">5</b> geschafft</>}</strong><span>{set.status === "pending" ? <>Ziel: <b className="home-number">5</b> Wiederholungen</> : <><Timer size={13} /> <b className="home-number">{time(remaining)}</b> {remaining ? "Pause" : "Pause vorbei"}</>}</span></div><button className="home-demo-reset" onClick={reset} aria-label="Testsatz zurücksetzen" title="Zurücksetzen"><RotateCcw size={16} /></button></div><p className="home-demo-hint">Demo · Dein Trainingslog bleibt unverändert.</p></div>;
 }
 
 function ProgressionGuide({ exercise }) {
@@ -203,24 +202,4 @@ function ProgressionGuide({ exercise }) {
       <Link to="/routines" className="home-inline-link">Regeln im Plan anpassen <ArrowUpRight size={13} /></Link>
     </div>
   );
-}
-
-function GymCalculator({ type, initialWeight, initialBarWeight, onClose }) {
-  const [weight, setWeight] = useState(String(initialWeight));
-  const [barWeight, setBarWeight] = useState(String(initialBarWeight));
-  const barOptions = [...new Set([20, 15, 10, 0, Number(initialBarWeight)])].sort((a, b) => b - a);
-  const target = Number(weight);
-  const bar = Number(barWeight);
-  const valid = weight !== "" && Number.isFinite(target) && target >= bar && target <= 500;
-  let remaining = valid ? Math.round((target - bar) * 1000 / 2) : 0;
-  const plates = plateSizes.flatMap((size) => {
-    const count = Math.floor(remaining / (size * 1000));
-    remaining -= count * size * 1000;
-    return count ? [{ size, count }] : [];
-  });
-  const loadedWeight = bar + plates.reduce((sum, { size, count }) => sum + size * count * 2, 0);
-  const warmups = valid ? [{ ratio: 0.4, reps: 8 }, { ratio: 0.6, reps: 5 }, { ratio: 0.8, reps: 3 }]
-    .map((item) => ({ ...item, weight: Math.max(bar, Math.round(target * item.ratio / 2.5) * 2.5) }))
-    .filter((item, index, array) => item.weight < target && array.findIndex((other) => other.weight === item.weight) === index) : [];
-  return <Modal title={type === "plates" ? "Scheibenrechner" : "Aufwärmrechner"} onClose={onClose}><div className="home-calculator"><p>{type === "plates" ? "Dein Zielgewicht inklusive Stange. Wir rechnen die Scheiben pro Seite aus." : "Ein Vorschlag für deine Aufwärmsätze vor dem ersten Arbeitssatz."}</p><div className="home-calculator-fields"><label>Zielgewicht (kg)<input className="home-number" type="number" min={bar} max="500" step="0.25" value={weight} onChange={(event) => setWeight(event.target.value)} /></label><label>Stange<select value={barWeight} className="home-number" onChange={(event) => setBarWeight(event.target.value)}>{barOptions.map((value) => <option key={value} value={value}>{value ? `${number(value)} kg` : "Ohne Stange"}</option>)}</select></label></div>{!valid ? <p className="home-calculator-error" role="status">Gib ein Gewicht zwischen <span className="home-number">{bar}</span> und <span className="home-number">500 kg</span> ein.</p> : type === "plates" ? <div className="home-calculator-result" aria-live="polite"><div className="home-calculator-result-heading"><strong>Pro Seite</strong><span className="home-number">{number((loadedWeight - bar) / 2, 2)} kg</span></div>{plates.length ? <div className="home-plates">{plates.map(({ size, count }) => <div className="home-plate" key={size}><strong className="home-number">{number(size, 2)} <small>kg</small></strong><span className="home-number">{count}×</span></div>)}</div> : <p className="home-calculator-note">Nur die Stange, ohne zusätzliche Scheiben.</p>}<p className="home-calculator-equation home-number">{number(bar)} kg + 2 × {number((loadedWeight - bar) / 2, 2)} kg = <strong>{number(loadedWeight, 2)} kg</strong></p>{remaining > 0 && <p className="home-calculator-error">Mit Standardscheiben ab <span className="home-number">1,25 kg</span> bleiben <span className="home-number">{number(remaining * 2 / 1000, 2)} kg</span> zum Ziel übrig.</p>}<p className="home-calculator-note">Verwendet Scheiben von <span className="home-number">1,25 bis 25 kg</span>, ohne Mengenbegrenzung.</p></div> : <div className="home-calculator-result" aria-live="polite"><div className="home-calculator-result-heading"><strong>Deine Aufwärmsätze</strong><Flame size={17} /></div>{warmups.length ? warmups.map((set, index) => <div className="home-warmup-row" key={set.weight}><span>Satz <b className="home-number">{index + 1}</b></span><strong className="home-number">{number(set.weight)} kg</strong><span className="home-number">{set.reps} Reps</span></div>) : <p className="home-calculator-note">Dein Zielgewicht liegt bereits am Stangengewicht. Bereite die Bewegung ohne zusätzliches Gewicht vor.</p>}<div className="home-warmup-row home-working-row"><span>Arbeitssatz</span><strong className="home-number">{number(target)} kg</strong><Check size={16} /></div><p className="home-calculator-note">Vorschlag mit <span className="home-number">40 / 60 / 80 %</span> des Zielgewichts, auf <span className="home-number">2,5 kg</span> gerundet. Gleiche Gewichte werden zusammengefasst.</p></div>}</div></Modal>;
 }

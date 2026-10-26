@@ -33,6 +33,8 @@
 * {
   box-sizing: border-box;
 }
+/* Element defaults sit in the base layer so Tailwind utilities can override them. */
+@layer base {
 body {
   margin: 0;
   min-width: 320px;
@@ -160,6 +162,7 @@ fieldset {
   padding: 0;
   margin: 0;
   min-width: 0;
+}
 }
 .orange {
   color: var(--accent);
