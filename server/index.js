@@ -22,13 +22,24 @@ import {
 import { evaluateProgression, epley, sharesProgression } from "./progression.js";
 import { externalRouter } from "./external.js";
 
+/**
+ * Express-API der Liftin'-App.
+ *
+ * Alle Datenbankzugriffe laufen über better-sqlite3. Die Bibliothek arbeitet
+ * synchron: Eine Anfrage blockiert die DB nur für Millisekunden, und
+ * Transaktionen können als normale Funktionen geschrieben werden – ohne
+ * await-Lücken, in denen eine zweite Anfrage den halbfertigen Zustand sähe.
+ */
 export const app = express();
+// Kein "X-Powered-By: Express" – verrät unnötig den Technologie-Stack.
 app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
   if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
-  // This is a local, single-user application. Prevent websites from writing to localhost.
+  // Lokale Ein-Personen-App ohne Login: Ohne diese Prüfung könnte jede fremde
+  // Website per fetch() an http://localhost:3001 Daten schreiben (CSRF).
+  // Schreibende Anfragen sind deshalb nur vom eigenen Host bzw. localhost erlaubt.
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin) {
     try {
       const origin = new URL(req.headers.origin);
@@ -56,6 +67,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+// Größenlimit schützt vor absichtlich riesigen Anfragen, die den Prozess blockieren würden.
 app.use(express.json({ limit: "256kb" }));
 
 function invalid(res, errors) {
@@ -71,6 +83,8 @@ function notFound(res, resource) {
     .status(404)
     .json({ errors: { id: `${resource} wurde nicht gefunden.` } });
 }
+// Fachlicher Fehler mit Feld-Meldungen. Wird er in einer Transaktion geworfen,
+// rollt SQLite alles zurück; die Fehler-Middleware am Ende macht daraus HTTP 400/409.
 class RequestError extends Error {
   constructor(errors, status = 400) {
     super("Ungültige Anfrage");
@@ -79,7 +93,10 @@ class RequestError extends Error {
   }
 }
 
-// Same exercise in other routines of the program (excluding the given config).
+// Prepared Statements werden einmal kompiliert und dann wiederverwendet. Die
+// Werte gehen als Parameter (?) hinein, nie per String-Verkettung – das
+// schließt SQL-Injection aus.
+// Dieselbe Übung in anderen Routinen des Programms (ohne die übergebene Konfiguration).
 const programSiblings = db.prepare(`SELECT re.* FROM routine_exercises re
   JOIN routines r ON r.id = re.routine_id
   WHERE r.program_id = ? AND re.exercise_id = ? AND re.id != ?`);
@@ -104,7 +121,7 @@ function insertExercise(data) {
     .run(data);
   return exerciseById.get(result.lastInsertRowid);
 }
-// Persist a manual weight change to every config that shares its progression.
+// Eine manuelle Gewichtsänderung auf alle Konfigurationen mit geteilter Progression übertragen.
 function syncLinkedWeights(programId, config) {
   for (const sibling of linkedConfigs(programId, config))
     updateProgressionState.run(
@@ -185,8 +202,9 @@ app.post("/api/routines", (req, res) => {
   if (Object.keys(errors).length) return invalid(res, errors);
   res.status(201).json(createRoutine(data));
 });
-// Full routine edit: rename, reorder, change, add and remove exercises at once.
-// Kept exercises preserve their failure streak; history is never touched.
+// Komplette Routinenbearbeitung: umbenennen, umsortieren, ändern, hinzufügen und
+// entfernen in einem Schritt und in einer Transaktion. Beibehaltene Übungen
+// behalten ihren Fehlversuchszähler; die Trainingshistorie bleibt unberührt.
 app.put("/api/routines/:id", (req, res) => {
   const id = validId(req, res);
   if (!id) return;
@@ -229,8 +247,8 @@ app.put("/api/routines/:id", (req, res) => {
   })();
   res.json(getRoutine(id));
 });
-// Append one exercise to a routine: an existing catalog entry or a new custom
-// exercise, which is created in the same transaction.
+// Eine Übung an eine Routine anhängen: einen Katalogeintrag oder eine neue
+// eigene Übung, die in derselben Transaktion angelegt wird.
 app.post("/api/routines/:id/exercises", (req, res) => {
   const id = validId(req, res);
   if (!id) return;
@@ -295,7 +313,7 @@ app.patch("/api/routine-exercises/:id", (req, res) => {
       rest_fail_sec=@rest_fail_sec, progression_type=@progression_type, weight_increment=@weight_increment,
       deload_threshold=@deload_threshold, deload_percent=@deload_percent WHERE id=@id`,
     ).run({ ...data, id });
-    // Keep a shared linear lift on one working weight across the program.
+    // Eine geteilte lineare Übung behält im ganzen Programm ein Arbeitsgewicht.
     const { program_id } = db
       .prepare("SELECT program_id FROM routines WHERE id = ?")
       .get(existing.routine_id);
@@ -316,6 +334,7 @@ app.post("/api/programs/:id/activate", (req, res) => {
   if (!id) return;
   if (!db.prepare("SELECT id FROM programs WHERE id = ?").get(id))
     return notFound(res, "Das Programm");
+  // Beide UPDATEs in einer Transaktion: Es gibt nie einen Moment mit null oder zwei aktiven Programmen.
   db.transaction(() => {
     db.prepare("UPDATE programs SET is_active = 0 WHERE is_active = 1").run();
     db.prepare("UPDATE programs SET is_active = 1 WHERE id = ?").run(id);
@@ -344,8 +363,9 @@ app.delete("/api/routines/:id", (req, res) => {
 });
 
 function workoutRequestFingerprint(data) {
-  // Canonicalize the actual persisted input. Retrying reordered sets is fine;
-  // reusing a request ID for different results must never silently lose edits.
+  // Kanonische Form der tatsächlich gespeicherten Eingabe. Ein erneuter Versuch
+  // mit anders sortierten Sätzen ist in Ordnung; dieselbe request_id mit
+  // anderen Ergebnissen darf aber nie still Änderungen verschlucken.
   return JSON.stringify({
     routine_id: data.routine_id,
     started_at: data.started_at,
@@ -366,7 +386,25 @@ function workoutRequestFingerprint(data) {
   });
 }
 
+/**
+ * Trainingsabschluss mit Auto-Progression – das Herzstück der API.
+ *
+ * `db.transaction(fn)` von better-sqlite3 führt fn zwischen BEGIN und COMMIT
+ * aus. Wirft fn einen Fehler, folgt automatisch ein ROLLBACK. Damit gilt
+ * „alles oder nichts“ für diese zusammengehörigen Schritte:
+ *   1. Idempotenz prüfen (request_id schon gespeichert?)
+ *   2. Vollständigkeit prüfen (alle Arbeitssätze jeder Übung vorhanden?)
+ *   3. Workout und Sätze speichern, PRs erkennen
+ *   4. Progression berechnen und neue Gewichte schreiben
+ *   5. Programm zur nächsten Routine rotieren
+ * Ohne Transaktion könnte z. B. ein Absturz nach Schritt 3 ein gespeichertes
+ * Training ohne Gewichtserhöhung hinterlassen, oder ein doppelt gesendeter
+ * Request würde die Progression zweimal anwenden.
+ */
 const completeWorkout = db.transaction((data) => {
+  // Idempotenz: Das Frontend schickt pro Training eine eindeutige request_id.
+  // Kommt sie erneut (Netzwerk-Retry, Doppelklick), wird die gespeicherte
+  // Antwort zurückgegeben statt ein zweites Training anzulegen.
   if (data.request_id) {
     const previous = db
       .prepare(
@@ -418,7 +456,9 @@ const completeWorkout = db.transaction((data) => {
       errors[`sets.${exercise.exercise_id}`] =
         `${exercise.name}: Bitte alle ${exercise.target_sets} Arbeitssätze abschließen (fehlgeschlagene Sätze können 0 Wiederholungen haben).`;
   });
+  // Fehler werfen statt zurückgeben: Das bricht die Transaktion ab, bevor irgendetwas geschrieben wurde.
   if (Object.keys(errors).length) throw new RequestError(errors);
+  // Zeitpunkt, Dauer und Volumen berechnet der Server selbst – Client-Werte wären manipulierbar.
   const completed_at = new Date().toISOString();
   const duration_sec = Math.max(
     0,
@@ -453,6 +493,7 @@ const completeWorkout = db.transaction((data) => {
     const sets = data.sets
       .filter((set) => set.exercise_id === exercise.exercise_id)
       .sort((a, b) => a.set_number - b.set_number);
+    // PR-Erkennung: bisher bestes Epley-1RM dieser Übung über die gesamte Historie.
     let record = db
       .prepare(
         `SELECT COALESCE(MAX(weight * (1 + completed_reps / 30.0)),0) AS value FROM set_logs
@@ -461,6 +502,8 @@ const completeWorkout = db.transaction((data) => {
       .get(exercise.exercise_id).value;
     sets.forEach((set) => {
       const estimated1RM = epley(set.weight, set.completed_reps);
+      // Nur echte Verbesserungen zählen (Epsilon gegen Gleitkomma-Rauschen);
+      // Aufwärmsätze sind nie ein Rekord.
       const is_pr =
         set.set_type !== "warmup" && estimated1RM > record + 1e-8 ? 1 : 0;
       const setId = Number(
@@ -472,6 +515,7 @@ const completeWorkout = db.transaction((data) => {
         }).lastInsertRowid,
       );
       if (is_pr) {
+        // Rekord sofort anheben: Ein späterer Satz derselben Einheit muss diesen neuen Wert schlagen.
         record = estimated1RM;
         newPRs.push({
           exercise_id: exercise.exercise_id,
@@ -485,6 +529,8 @@ const completeWorkout = db.transaction((data) => {
         });
       }
     });
+    // Auto-Progression (Regeln in progression.js). Das neue Gewicht gilt auch für
+    // verknüpfte Routinen, z. B. Squat in StrongLifts Workout A und B.
     const change = evaluateProgression(exercise, sets);
     for (const config of [exercise, ...linkedConfigs(routine.program_id, exercise)])
       updateProgressionState.run(
@@ -501,6 +547,7 @@ const completeWorkout = db.transaction((data) => {
   const program = db
     .prepare("SELECT * FROM programs WHERE id = ?")
     .get(routine.program_id);
+  // Rotation: Nach der letzten Routine (Modulo) beginnt das Programm wieder bei der ersten.
   if (program.is_active) {
     const count = db
       .prepare("SELECT COUNT(*) AS count FROM routines WHERE program_id = ?")
@@ -510,6 +557,7 @@ const completeWorkout = db.transaction((data) => {
       program.id,
     );
   }
+  // Die komplette Antwort wird mitgespeichert, damit ein Retry exakt dieselbe Antwort erhält.
   const workout = getWorkout(id);
   const response = { ...workout, workout, progressionChanges, newPRs };
   db.prepare("UPDATE workout_logs SET response_json = ? WHERE id = ?").run(
@@ -523,6 +571,7 @@ app.post("/api/workouts/complete", (req, res) => {
   const { data, errors } = validateWorkout(req.body);
   if (Object.keys(errors).length) return invalid(res, errors);
   const { response, replay } = completeWorkout(data);
+  // 201 = neu angelegt, 200 = bereits gespeichertes Training erneut geliefert.
   res.status(replay ? 200 : 201).json(response);
 });
 
@@ -532,6 +581,8 @@ app.use("/api", (_req, res) =>
     .status(404)
     .json({ errors: { route: "Dieser API-Endpunkt existiert nicht." } }),
 );
+// Produktionsmodus: gebaute SPA ausliefern. Jede unbekannte Nicht-API-Route
+// bekommt index.html, damit React Router Direktaufrufe wie /history bedienen kann.
 const distPath = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
 if (existsSync(distPath)) {
   app.use(express.static(distPath));
@@ -539,6 +590,8 @@ if (existsSync(distPath)) {
     res.sendFile(resolve(distPath, "index.html")),
   );
 }
+// Zentrale Fehlerbehandlung (Express erkennt sie an den vier Parametern).
+// Interne Details landen nur im Server-Log, nie in der Antwort an den Browser.
 app.use((error, _req, res, _next) => {
   if (error instanceof RequestError)
     return res.status(error.status).json({ errors: error.errors });
@@ -559,6 +612,8 @@ app.use((error, _req, res, _next) => {
     });
 });
 
+// Nur bei direktem Start (node server/index.js) lauschen. Die Tests importieren
+// `app` und starten sie selbst auf einem freien Port mit eigener Datenbank.
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
@@ -575,6 +630,7 @@ if (
     }
     console.log(`Liftin API läuft unter http://${host}:${port}`);
   });
+  // Sauberes Beenden: offene Verbindungen abschließen und SQLite schließen (WAL wird zurückgeschrieben).
   const shutdown = () =>
     server.close(() => {
       db.close();

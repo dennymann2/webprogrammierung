@@ -1,5 +1,12 @@
-/** Pure gym arithmetic shared by the plate calculator and the warm-up generator. */
+/**
+ * Reine Gym-Arithmetik für Scheibenrechner, Warm-up-Generator und Auswertungen.
+ *
+ * Die Funktionen haben keine Seiteneffekte und kennen weder React noch den
+ * Server. Dadurch lassen sie sich direkt mit `node --test` prüfen
+ * (tests/workout-math.test.js) und überall wiederverwenden.
+ */
 
+/** Verfügbare Hantelscheiben in kg, absteigend – Grundlage für den Greedy-Algorithmus. */
 export const PLATE_SIZES = Object.freeze([25, 20, 15, 10, 5, 2.5, 1.25]);
 
 export const BAR_OPTIONS = Object.freeze([
@@ -8,7 +15,7 @@ export const BAR_OPTIONS = Object.freeze([
   { weight: 10, label: "10 kg EZ-Curl" },
 ]);
 
-/** Official IPF plate colours; `ink` keeps the label readable on light plates. */
+/** Offizielle IPF-Scheibenfarben; `ink` hält die Beschriftung auf hellen Scheiben lesbar. */
 export const PLATE_STYLES = Object.freeze({
   25: { color: "#DC2626", ink: "#FFFFFF", height: 168, width: 22 },
   20: { color: "#2563EB", ink: "#FFFFFF", height: 156, width: 20 },
@@ -19,11 +26,29 @@ export const PLATE_STYLES = Object.freeze({
   1.25: { color: "#A1A1AA", ink: "#18181B", height: 60, width: 8 },
 });
 
-// All plates are multiples of 0.25 kg, so the greedy loop runs on integers.
+// Alle Scheiben sind Vielfache von 0,25 kg. Gerechnet wird deshalb in
+// Viertelkilo-Einheiten (ganze Zahlen): 1,25 kg = 5 Einheiten. So entstehen
+// keine Gleitkommafehler wie 0.1 + 0.2 !== 0.3 während der Subtraktion.
 const QUARTER = 4;
 const toQuarters = (kg) => Math.round(Number(kg) * QUARTER);
 
-/** Commercial rounding to the nearest step (x.5 rounds up), robust against 61.25 / 2.5 = 24.499… */
+/**
+ * Geschätztes 1RM nach Epley: round(w · (1 + r / 30)).
+ * Gerundet auf ganze kg, weil die Formel nur eine Schätzung ist und
+ * Nachkommastellen eine Genauigkeit vortäuschen würden. 0 Wiederholungen
+ * (Fehlversuch) ergeben 0 – ein misslungener Satz ist kein Kraftnachweis.
+ */
+export function estimateOneRepMax(weight, reps) {
+  const w = Number(weight), r = Number(reps);
+  if (!(w > 0) || !(r > 0)) return 0;
+  return Math.round(w * (1 + r / 30));
+}
+
+/**
+ * Kaufmännisches Runden auf die nächste Stufe (x,5 rundet auf).
+ * `Math.round(61.25 / 2.5)` liefert wegen 24.499999… fälschlich 24; das
+ * kleine Epsilon gleicht diese Binärdarstellungs-Ungenauigkeit aus.
+ */
 export function roundToStep(value, step = 2.5) {
   const n = Number(value);
   if (!Number.isFinite(n) || !(step > 0)) return 0;
@@ -31,25 +56,38 @@ export function roundToStep(value, step = 2.5) {
 }
 
 /**
- * Greedy plate loading per side for `targetWeight` on a bar of `barWeight`.
- * Returns the plates (heaviest first, inner to outer), the weight actually
- * loadable and the unloadable remainder per side.
+ * Scheibenrechner mit Greedy-Algorithmus: pro Seite wird immer die schwerste
+ * Scheibe aufgelegt, die noch in das Restgewicht passt.
+ *
+ * Warum Greedy genügt: Die Scheibengrößen bilden – wie Euro-Münzen – ein
+ * „kanonisches“ System. Für solche Systeme liefert die gierige Wahl immer die
+ * Lösung mit den wenigsten Scheiben, ohne die teurere dynamische
+ * Programmierung (O(n) statt O(n · Gewicht)). Ein Test vergleicht das für
+ * jedes ladbare Gewicht bis 500 kg mit einer DP-Referenz. Zusätzlich liegen
+ * so die schweren Scheiben innen am Kragen, genau wie man im Studio auflädt.
+ *
+ * Rückgabe: Scheiben (innen → außen), gruppierte Darstellung, tatsächlich
+ * ladbares Gewicht und der nicht ladbare Rest pro Seite.
  */
 export function calculatePlates(targetWeight, barWeight = 20, plateSizes = PLATE_SIZES) {
   const target = Number(targetWeight);
   const bar = Number(barWeight);
   if (!Number.isFinite(target) || !Number.isFinite(bar) || target < bar)
     return { plates: [], groups: [], perSide: 0, loadedWeight: bar, remainderPerSide: 0, valid: false };
+  // Beide Seiten müssen symmetrisch beladen werden: Restgewicht halbieren und
+  // abrunden – ein ungerades Viertelkilo lässt sich nicht aufteilen.
   let remaining = Math.floor(toQuarters(target - bar) / 2);
   const plates = [];
   for (const size of [...plateSizes].sort((a, b) => b - a)) {
     const unit = toQuarters(size);
+    // `while` statt `if`: Dieselbe Scheibe darf mehrfach aufgelegt werden (z. B. 2 × 25 kg).
     while (unit > 0 && remaining >= unit) {
       plates.push(size);
       remaining -= unit;
     }
   }
   const perSide = plates.reduce((sum, plate) => sum + plate, 0);
+  // Gleiche aufeinanderfolgende Scheiben zusammenfassen: [25, 25, 10] → 2 × 25, 1 × 10.
   const groups = plates.reduce((list, plate) => {
     const last = list.at(-1);
     if (last?.weight === plate) last.count += 1;
@@ -61,7 +99,7 @@ export function calculatePlates(targetWeight, barWeight = 20, plateSizes = PLATE
     groups,
     perSide,
     loadedWeight: bar + perSide * 2,
-    // Includes an odd quarter kilo that cannot be split across both sides.
+    // Enthält auch das ungerade Viertelkilo, das nicht auf beide Seiten passt.
     remainderPerSide: (target - bar) / 2 - perSide,
     valid: true,
   };
@@ -74,9 +112,12 @@ const WARMUP_SCHEME = Object.freeze([
 ]);
 
 /**
- * Empty bar × 10, then 50 % × 5, 70 % × 3, 85 % × 1 of the working weight,
- * each rounded to 2.5 kg. Sets that would not be lighter than the working
- * weight or heavier than the previous warm-up are dropped as redundant.
+ * Warm-up-Pyramide: leere Stange × 10, dann 50 % × 5, 70 % × 3, 85 % × 1 des
+ * Arbeitsgewichts, jeweils auf 2,5 kg gerundet (kleinste übliche Steigerung
+ * mit zwei 1,25-kg-Scheiben). Die Wiederholungen sinken, während das Gewicht
+ * steigt, damit das Aufwärmen nicht ermüdet. Sätze, die nicht leichter als
+ * das Arbeitsgewicht oder nicht schwerer als der vorige Satz wären, entfallen
+ * – bei leichten Gewichten würden sonst doppelte Sätze entstehen.
  */
 export function generateWarmupSets(workingWeight, barWeight = 20) {
   const work = Number(workingWeight);
@@ -93,7 +134,7 @@ export function generateWarmupSets(workingWeight, barWeight = 20) {
   return sets;
 }
 
-/** Short badge for an exercise's progression rule, e.g. "Linear +2.5 kg". */
+/** Kurzes Badge für die Progressionsregel einer Übung, z. B. "Linear +2,5 kg". */
 export function progressionRuleLabel(exercise) {
   const increment = Number(exercise.weight_increment) || 2.5;
   const reps = exercise.target_reps_min === exercise.target_reps_max
@@ -106,10 +147,11 @@ export function progressionRuleLabel(exercise) {
   }
 }
 
+/** Deutsches Zahlenformat mit bis zu zwei Nachkommastellen: 102.5 → "102,5". */
 export const formatKg = (value, minimumFractionDigits = 0) =>
   new Intl.NumberFormat("de-DE", { minimumFractionDigits, maximumFractionDigits: 2 }).format(Number(value) || 0);
 
-/** Countdown as MM:SS, e.g. 84 → "01:24". */
+/** Countdown als MM:SS, z. B. 84 → "01:24". Negative Restzeiten werden als 00:00 angezeigt. */
 export const formatCountdown = (seconds) => {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;

@@ -52,6 +52,10 @@ Zum Zurücksetzen der Demo den Server beenden, `server/liftin.db` und gegebenenf
 
 - `src/`: React-SPA mit Trainingsansicht, Programmen, Übungskatalog, Historie und Analytics; Tailwind und CSS übernehmen die Gestaltung.
 - `src/pages/RoutinesPage.jsx`: Reiter für Programme & Routinen, Übungsbibliothek sowie die beiden externen Schnittstellen (Wger Explorer, AI Generator).
+- `src/pages/HistoryPage.jsx`: Activity-Heatmap (`src/components/history/ActivityCalendar.jsx`) mit Tagesfilter und Session-Cards (`WorkoutSessionCard.jsx`) mit Dauer, Volumen, Sätzen, besten Sätzen je Übung und goldenen PR-Badges. Filter und Deep-Links stehen in der URL (`?day=2026-10-21`, `?workout=3`).
+- `src/pages/AnalyticsPage.jsx`: Übungsauswahl (`?exercise=1`), vier KPI-Karten (Epley-1RM, Max Weight, bestes Satz-Volumen, Progressions-Trend über 4 Wochen), das eigene SVG-Liniendiagramm `src/components/analytics/ExerciseProgressChart.jsx` (1RM, Arbeitsgewicht, Volumen; Hover- und Tastatur-Tooltips) und die Muskelgruppen-Verteilung der letzten 30 Tage.
+- `src/utils/workoutStats.js`: reine Auswertungsfunktionen für Verlauf und Statistik; `src/utils/workoutMath.js`: Epley, Greedy-Scheibenrechner und Warm-up-Generator.
+- `src/context/WorkoutContext.jsx` und `workoutReducer.js`: globaler Zustand per `useReducer`, Pausentimer und Speicherung des laufenden Trainings.
 - `src/components/routines/RoutineExerciseModal.jsx`: Formular für neue Routinen, eigene Übungen und Progressionsregeln mit Echtzeit-Validierung (`src/utils/routineValidation.js`) und Banner für serverseitige HTTP-400-Fehler.
 - `server/db.js`: SQLite-Schema, Fremdschlüssel und einmaliges Seeding. Programme enthalten Routinen, Routinen enthalten konfigurierte Übungen; abgeschlossene Trainings und deren Sätze werden getrennt gespeichert.
 - `server/index.js`: Express-API und transaktionaler Trainingsabschluss mit automatischer Progression und PR-Erkennung.
@@ -170,7 +174,7 @@ Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Program
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 53 automatisierte Tests (Integration, Reducer und Formularvalidierung) für Datenbank, API, Validierung, Progression, PRs, Idempotenz und Offline-Fallback.
+- 63 automatisierte Tests (Integration, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression, PRs, Idempotenz, Offline-Fallback, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
 - Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.

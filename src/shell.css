@@ -10,6 +10,10 @@
   --accent-ink: color-mix(in srgb, var(--accent) 76%, white);
   --radius: 16px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Rekorde sind immer gold – unabhängig vom gewählten Akzent-Theme. */
+  --gold: #facc15;
+  --gold-soft: rgb(250 204 21 / .12);
+  --gold-border: rgb(250 204 21 / .32);
   background: var(--bg);
   color: var(--text);
 }
@@ -26,6 +30,8 @@ input[type="number"], .weight, .set-number, .elapsed-time strong, .rest-timer > 
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
 .subtle-tag { background: var(--surface-2); border-color: var(--border); color: #d4d4d8; }
 .pr-badge, .active-tag, .next-tag { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 23%, transparent); background: var(--accent-soft); }
+.gold-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--gold-border); border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-size: 10px; font-weight: 750; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; }
+.gold-badge.is-large { padding: 4px 10px; font-size: 11px; }
 .status-dot, .pulse-dot { background: var(--accent); box-shadow: none; }
 .icon-button:hover { background: var(--surface-2); }
 .error-box { background: rgb(239 68 68 / .08); border-color: rgb(239 68 68 / .25); color: #fca5a5; }

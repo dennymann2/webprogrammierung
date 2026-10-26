@@ -1,0 +1,99 @@
+/* Verlauf: Activity-Heatmap links (sticky), Session-Cards rechts. */
+.history-grid { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.history-aside { position: sticky; top: 24px; }
+
+/* Activity-Kalender */
+.activity-calendar { padding: 22px 20px 18px; }
+.activity-calendar-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.activity-calendar-head .eyebrow { color: var(--muted); font-size: 10px; }
+.activity-calendar-head h2 { font-size: 19px; letter-spacing: -.4px; margin-top: 4px; }
+.activity-calendar-head > div:last-child { display: flex; gap: 2px; margin-right: -6px; }
+.activity-calendar-head .icon-button { min-width: 40px; min-height: 40px; }
+.activity-month-stats { display: flex; gap: 18px; margin: 14px 0 20px; color: var(--muted); font-size: 12px; }
+.activity-month-stats strong { color: var(--text); font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; }
+.activity-weekdays, .activity-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 4px; }
+.activity-weekdays { margin-bottom: 6px; }
+.activity-weekdays span { text-align: center; color: #71717a; font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+.activity-blank { aspect-ratio: 1; max-height: 40px; }
+.activity-day { justify-self: center; width: min(100%, 40px); aspect-ratio: 1; min-height: 34px; position: relative; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12px; transition: background-color .15s ease, box-shadow .15s ease; }
+.activity-day:hover { background: var(--surface-2); color: var(--text); }
+.activity-day.is-today { box-shadow: inset 0 0 0 1px #71717a; color: var(--text); }
+/* Heatmap-Stufen: Akzent auf die Kartenfläche gemischt. Hell auf 1–3, dunkel auf 4 (≥ 4,5:1 in allen Themes). */
+.activity-day.is-trained { color: #fafafa; font-weight: 700; }
+.activity-day.level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.activity-day.level-2 { background: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
+.activity-day.level-3 { background: color-mix(in srgb, var(--accent) 66%, var(--surface)); }
+.activity-day.level-4 { background: var(--accent); color: #09090b; }
+.activity-day.is-trained:hover { filter: brightness(1.12); }
+.activity-day.is-selected { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); z-index: 1; }
+.activity-day > i { position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--text); color: #09090b; font-size: 9px; font-style: normal; font-weight: 800; line-height: 15px; }
+.activity-calendar-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); }
+.activity-legend { display: inline-flex; align-items: center; gap: 4px; color: #71717a; font-size: 10px; }
+.activity-legend i { width: 11px; height: 11px; border-radius: 50%; }
+.activity-legend i:first-child { margin-left: 3px; }
+.activity-legend i:last-child { margin-right: 3px; }
+.activity-legend .level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.activity-legend .level-2 { background: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
+.activity-legend .level-3 { background: color-mix(in srgb, var(--accent) 66%, var(--surface)); }
+.activity-legend .level-4 { background: var(--accent); }
+.activity-actions { display: inline-flex; gap: 4px; }
+.activity-actions .text-link { min-height: 36px; padding: 0 8px; border: 0; background: none; color: var(--muted); }
+.activity-actions .text-link:hover:not(:disabled) { color: var(--accent-ink); }
+.activity-actions .text-link:disabled { opacity: .4; cursor: default; }
+
+/* Liste */
+.history-list { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.history-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.history-list-head h2 { font-size: 19px; letter-spacing: -.4px; }
+.history-list-head span { color: var(--muted); font-size: 12px; }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.filter-chip:hover { border-color: var(--accent); }
+.history-month-group { display: flex; flex-direction: column; gap: 14px; }
+.history-month-label { margin-top: 8px; color: #71717a; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+/* Session-Card */
+.session-card { padding: 20px 22px 6px; scroll-margin: 96px; transition: border-color .3s ease; }
+.session-card.is-highlighted { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.session-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.session-card-head h3 { font-size: 16px; letter-spacing: -.3px; overflow-wrap: anywhere; }
+.session-card-head p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.session-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 16px 0 4px; border: 1px solid var(--border); border-radius: 12px; }
+.session-metrics > div { padding: 10px 14px; min-width: 0; }
+.session-metrics > div + div { border-left: 1px solid var(--border); }
+.session-metrics dt { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
+.session-metrics dd { margin: 4px 0 0; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.session-metrics dd small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.session-exercises { list-style: none; margin: 8px 0 0; padding: 0; }
+.session-exercises li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(96px, auto); align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.session-exercise-name { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.session-best-set { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.session-exercise-meta { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: #71717a; font-size: 11px; white-space: nowrap; }
+.session-notes { display: flex; gap: 9px; margin-top: 12px; padding: 11px 13px; border-radius: 10px; background: var(--surface-2); color: #d4d4d8; font-size: 12px; line-height: 1.6; }
+.session-notes svg { flex: 0 0 auto; margin-top: 2px; color: var(--muted); }
+.session-sets summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.session-sets summary::-webkit-details-marker { display: none; }
+.session-sets summary:hover { color: var(--accent-ink); }
+.session-sets summary svg { transition: transform .15s ease; }
+.session-sets[open] summary svg { transform: rotate(180deg); }
+.session-set-group { padding-bottom: 14px; overflow-x: auto; }
+.session-set-group h4 { font-size: 12px; margin-bottom: 4px; }
+.session-set-group table { width: 100%; min-width: 360px; border-collapse: collapse; font-size: 12px; }
+.session-set-group th { padding: 6px 8px 6px 0; color: #71717a; font-size: 10px; font-weight: 600; letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+.session-set-group td { padding: 7px 8px 7px 0; border-top: 1px solid var(--border); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.session-set-group td small { color: #71717a; font-family: "DM Sans", sans-serif; }
+.session-set-group tr.is-warmup td { color: #71717a; }
+.session-set-group td:last-child { text-align: right; }
+
+@media (max-width: 1100px) {
+  .history-grid { grid-template-columns: minmax(0, 1fr); }
+  .history-aside { position: static; }
+  .activity-calendar { max-width: 520px; }
+}
+@media (max-width: 560px) {
+  .activity-calendar { padding: 18px 14px 14px; max-width: none; }
+  .session-card { padding: 16px 16px 4px; }
+  .session-metrics > div { padding: 9px 10px; }
+  .session-metrics dd { font-size: 14px; }
+  .session-exercises li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .session-exercise-meta { grid-column: 1 / -1; justify-content: flex-start; }
+}

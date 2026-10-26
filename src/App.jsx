@@ -72,8 +72,8 @@ export default function App() {
               <Route path="/" element={<HomeDashboard />} />
               <Route path="/workout" element={<ActiveWorkoutPage />} />
               <Route path="/routines" element={<RoutinesPage {...shared} />} />
-              <Route path="/history" element={<HistoryPage {...shared} />} />
-              <Route path="/analytics" element={<AnalyticsPage {...shared} />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/programs" element={<Navigate to="/routines" replace />} />
               <Route path="/exercises" element={<Navigate to="/routines?tab=exercises" replace />} />
               <Route path="*" element={<Empty title="Diese Seite gibt es nicht." text="Dein nächstes Training wartet auf der Startseite."><Link className="button" to="/">Zur Startseite</Link></Empty>} />

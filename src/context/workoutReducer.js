@@ -32,7 +32,11 @@ const setTypes = ["working", "warmup", "amrap", "dropset"];
 const totalSetCount = (session) => session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
 const completedStatus = (reps, target) => reps === null ? "pending" : reps >= target ? "success" : "fail";
 
-/** Shared by the real tracker and the isolated, interactive onboarding example. */
+/**
+ * Tipp auf einen Satzkreis: offen → Ziel erreicht → eine Wiederholung weniger
+ * … → 0 → wieder offen. Wird vom echten Tracker und vom Beispiel auf der
+ * Startseite gemeinsam genutzt, damit sich beide identisch verhalten.
+ */
 export function cycleSet(set) {
   const targetReps = numeric(set.targetReps, 5, 1, 100, true);
   if (set.status === "pending" || set.completedReps === null || set.completedReps === undefined)
@@ -59,11 +63,15 @@ function newSet(exercise, id, values = {}) {
   };
 }
 
+// Statt nur einer Restzeit wird der absolute Endzeitpunkt gespeichert. Daraus
+// lässt sich die Restzeit nach Neuladen, Tab-Wechsel oder gedrosseltem
+// setInterval jederzeit exakt neu berechnen.
 function startTimer(seconds, mode, now) {
   const totalSec = Math.max(0, Math.min(3600, Math.round(Number(seconds) || 0)));
   return { isRunning: totalSec > 0, remainingSec: totalSec, totalSec, mode: mode === "fail" ? "fail" : "success", endsAt: totalSec > 0 ? now + totalSec * 1000 : null };
 }
 
+/** Timerzustand zum Zeitpunkt `now`; aufgerundet, damit „0:00“ erst beim echten Ende erscheint. */
 export function timerAt(timer, now) {
   if (!timer?.isRunning || !Number.isFinite(timer.endsAt)) return { ...emptyRestTimer, mode: timer?.mode === "fail" ? "fail" : "success" };
   const remainingSec = Math.max(0, Math.ceil((timer.endsAt - now) / 1000));
@@ -84,7 +92,17 @@ function uniqueSetId(exercise, prefix) {
   return `${prefix}-${suffix}`;
 }
 
-/** Pure transitions: the provider supplies time/IDs, so tests can replay every action. */
+/**
+ * Reducer für useReducer: (alter Zustand, Aktion) → neuer Zustand.
+ *
+ * Er ist bewusst rein: kein Date.now(), keine Zufalls-IDs, kein localStorage.
+ * Zeit und IDs liefert der Provider in der Aktion mit (siehe WorkoutContext),
+ * damit Tests jede Aktionsfolge exakt nachspielen können. Jeder Fall gibt ein
+ * neues Objekt zurück und verändert den alten Zustand nie (Immutabilität) –
+ * nur so erkennt React per Referenzvergleich, dass neu gerendert werden muss.
+ * Ändert eine Aktion nichts, wird derselbe `state` zurückgegeben; React
+ * überspringt dann das Rendern.
+ */
 export function workoutReducer(state, action) {
   const payload = action.payload ?? {};
   const now = Number.isFinite(action.now) ? action.now : Date.now();
@@ -191,6 +209,8 @@ export function workoutReducer(state, action) {
       });
     case "START_REST_TIMER":
       return state.activeSession ? { ...state, restTimer: startTimer(payload.seconds, payload.mode, now) } : state;
+    // Jede Sekunde vom setInterval im Provider ausgelöst. Neuer Zustand nur, wenn
+    // sich die angezeigte Sekunde wirklich ändert – sonst unnötige Renders.
     case "TICK_REST_TIMER": {
       if (!state.restTimer.isRunning) return state;
       const restTimer = timerAt(state.restTimer, now);
@@ -213,12 +233,13 @@ export function workoutReducer(state, action) {
       if (!isId(workout.id)) return state;
       const alreadySaved = state.history.some((item) => Number(item.id) === Number(workout.id));
       const routineId = workout.routine_id ?? state.activeSession?.routineId;
-      // A replay can arrive after a newer bootstrap/another workout. Its old
-      // progression must never overwrite the authoritative current prescription.
+      // Eine wiederholte Antwort (gleiche request_id) kann nach einem neueren
+      // Bootstrap oder Workout eintreffen. Ihre alte Progression darf die aktuelle,
+      // vom Server festgelegte Vorgabe nie überschreiben.
       const changes = !alreadySaved && Array.isArray(response.progressionChanges) ? response.progressionChanges : [];
       const completedRoutine = state.routines.find((routine) => Number(routine.id) === Number(routineId));
       const programId = completedRoutine?.program_id;
-      // Mirrors the server: shared linear lifts move together across the program.
+      // Wie im Server: Geteilte lineare Übungen steigen im ganzen Programm gemeinsam.
       const linked = (routine, exercise) => Number(routine.id) === Number(routineId) ||
         (programId != null && routine.program_id === programId &&
           completedRoutine.exercises.some((source) => sharesProgression(source, exercise)));
@@ -256,7 +277,7 @@ export function workoutReducer(state, action) {
   }
 }
 
-/** Read untrusted browser storage, including the previous flat-set app format. */
+/** Liest den nicht vertrauenswürdigen Browserspeicher, inklusive des alten flachen Satzformats. */
 export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   const base = { ...initialState, restTimer: { ...emptyRestTimer } };
   const source = isObject(saved?.activeSession) ? saved.activeSession : null;
@@ -309,7 +330,7 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   };
 }
 
-/** The backend owns progression and accepts completed sets in snake_case. */
+/** Die Progression berechnet allein der Server; er erwartet abgeschlossene Sätze in snake_case. */
 export function serializeWorkoutSession(session) {
   if (!session) throw new Error("Es läuft gerade kein Training.");
   for (const exercise of session.exercises) {

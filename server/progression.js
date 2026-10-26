@@ -1,10 +1,12 @@
+/** Epley-Schätzung des 1RM: w · (1 + r / 30). Fehlversuche (0 Wdh.) ergeben 0. */
 export const epley = (weight, reps) =>
   reps > 0 ? weight * (1 + reps / 30) : 0;
 
 /**
- * Linear lifts with an identical sets × reps scheme share one working weight
- * within a program (e.g. Squat in StrongLifts Workout A and B). Callers must
- * ensure both configurations belong to the same program.
+ * Lineare Übungen mit identischem Schema (Sätze × Wiederholungen) teilen sich
+ * innerhalb eines Programms ein Arbeitsgewicht (z. B. Squat in StrongLifts
+ * Workout A und B). Der Aufrufer muss sicherstellen, dass beide
+ * Konfigurationen zum selben Programm gehören.
  */
 export const sharesProgression = (a, b) =>
   a.exercise_id === b.exercise_id &&
@@ -14,7 +16,18 @@ export const sharesProgression = (a, b) =>
   a.target_reps_min === b.target_reps_min &&
   a.target_reps_max === b.target_reps_max;
 
-/** The server's prescription, never client target_reps, determines progression. */
+/**
+ * Entscheidet nach einem Training über das nächste Arbeitsgewicht.
+ * Grundlage ist die Vorgabe aus der Datenbank (`config`), nie die vom Client
+ * gesendeten target_reps – sonst ließe sich die Progression manipulieren.
+ * Reihenfolge der Prüfungen:
+ *   1. „Keine“ Progression → Gewicht bleibt.
+ *   2. Minimum in einem Arbeitssatz verfehlt → Fehlversuch zählen, ab dem
+ *      Schwellwert Deload um deload_percent.
+ *   3. Double Progression: Erst wenn alle Sätze das Maximum erreichen, steigt das Gewicht.
+ *   4. Sonst Steigerung um weight_increment (AMRAP-Bonus: doppelt).
+ * Die Funktion ist rein; geschrieben wird erst in der Transaktion in index.js.
+ */
 export function evaluateProgression(config, loggedSets) {
   const sets = loggedSets
     .filter((set) => set.set_type !== "warmup")
@@ -40,7 +53,8 @@ export function evaluateProgression(config, loggedSets) {
   if (!minimumReached) {
     const failureStreak = config.failure_streak + 1;
     if (failureStreak >= config.deload_threshold) {
-      // Rounding very light dumbbells to 2.5 kg must not turn a deload into an increase.
+      // Auf 2,5 kg runden (kleinster Scheibensprung). Bei sehr leichten Kurzhanteln
+      // darf das Runden aus einem Deload keine Erhöhung machen – daher Math.min.
       const newWeight = Math.min(
         oldWeight,
         Math.max(
@@ -76,6 +90,7 @@ export function evaluateProgression(config, loggedSets) {
     last.set_type === "amrap" &&
     last.completed_reps >= config.target_reps_min + 3;
   const increase = config.weight_increment * (amrapBonus ? 2 : 1);
+  // Auf 0,25 kg runden und bei 500 kg deckeln – dieselben Grenzen wie in validators.js.
   const newWeight = Math.min(500, Math.round((oldWeight + increase) * 4) / 4);
   if (newWeight === oldWeight)
     return maintain(

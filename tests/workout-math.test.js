@@ -45,3 +45,16 @@ test("progression badge and countdown formatting", () => {
   assert.equal(formatCountdown(84), "01:24");
   assert.equal(formatCountdown(-3), "00:00");
 });
+
+test("Greedy liefert für jedes ladbare Gewicht bis 500 kg die minimale Scheibenanzahl", () => {
+  // Referenz: dynamische Programmierung über Viertelkilo-Einheiten pro Seite.
+  const units = [25, 20, 15, 10, 5, 2.5, 1.25].map((plate) => plate * 4);
+  const maxPerSide = (500 - 20) / 2 * 4;
+  const fewest = [0];
+  for (let i = 1; i <= maxPerSide; i += 1)
+    fewest[i] = Math.min(...units.filter((unit) => unit <= i).map((unit) => fewest[i - unit] + 1));
+  for (let perSide = 0; perSide <= maxPerSide; perSide += 5) {
+    const result = calculatePlates(20 + (perSide / 4) * 2, 20);
+    assert.equal(result.plates.length, fewest[perSide], `${perSide / 4} kg pro Seite`);
+  }
+});
