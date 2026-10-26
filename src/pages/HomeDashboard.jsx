@@ -9,6 +9,7 @@ import { Modal } from "../components";
 import SetCircle from "../components/SetCircle";
 import { useWorkout } from "../context/WorkoutContext";
 import { cycleSet } from "../context/workoutReducer";
+import { sharesProgression } from "../../server/progression.js";
 import { date, localDay, number, time } from "../lib";
 import "../home.css";
 
@@ -16,21 +17,25 @@ const demoInitialSet = { targetReps: 5, completedReps: null, status: "pending" }
 const weekDayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const plateSizes = [25, 20, 15, 10, 5, 2.5, 1.25];
 
-function latestIncrease(exercise, routine, history, summary) {
+function latestIncrease(exercise, routine, routines, history, summary) {
   if (!routine) return null;
+  // A shared linear lift (e.g. Squat in Workout A and B) was last trained in any linked routine.
+  const linked = new Set([routine.id, ...routines
+    .filter((other) => other.exercises.some((config) => sharesProgression(config, exercise)))
+    .map((other) => other.id)]);
   const summaryWorkout = summary?.workout || summary;
-  const change = summaryWorkout?.routine_id === routine.id
+  const change = linked.has(summaryWorkout?.routine_id)
     ? summary?.progressionChanges?.find((item) => item.exercise_id === exercise.exercise_id)
     : null;
   if (change?.action === "increase" && change.newWeight === exercise.current_weight)
     return { amount: change.newWeight - change.oldWeight, label: "Letzte automatische Steigerung" };
-  const previous = history.find((workout) => workout.routine_id === routine.id &&
+  const previous = history.find((workout) => linked.has(workout.routine_id) &&
     workout.sets?.some((set) => set.exercise_id === exercise.exercise_id && set.set_type !== "warmup"));
   const weights = [...new Set((previous?.sets || [])
     .filter((set) => set.exercise_id === exercise.exercise_id && set.set_type !== "warmup")
     .map((set) => set.weight))];
   return weights.length === 1 && exercise.current_weight > weights[0]
-    ? { amount: exercise.current_weight - weights[0], label: "Mehr als im letzten Training dieser Einheit" }
+    ? { amount: exercise.current_weight - weights[0], label: "Mehr als beim letzten Training dieser Übung" }
     : null;
 }
 
@@ -103,7 +108,7 @@ export default function HomeDashboard() {
             <div className="home-routine-meta"><span><Dumbbell size={14} /><b className="home-number">{routine.exercises.length}</b> Übungen</span><span><Check size={14} /><b className="home-number">{workingSets}</b> Arbeitssätze</span></div>
             <div className="home-exercise-list">
               {routine.exercises.map((exercise, index) => {
-                const increase = latestIncrease(exercise, routine, sortedHistory, lastWorkoutSummary);
+                const increase = latestIncrease(exercise, routine, routines, sortedHistory, lastWorkoutSummary);
                 return <div className="home-exercise" key={exercise.id}>
                   <span className="home-exercise-index home-number">{String(index + 1).padStart(2, "0")}</span>
                   <div className="home-exercise-info"><strong>{exercise.name}</strong><span><b className="home-number">{exercise.target_sets} × {exercise.target_reps_min === exercise.target_reps_max ? exercise.target_reps_min : `${exercise.target_reps_min}–${exercise.target_reps_max}`}</b> Wiederholungen</span></div>

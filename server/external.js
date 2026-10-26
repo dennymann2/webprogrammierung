@@ -592,9 +592,11 @@ externalRouter.get(
         });
     const query = (req.query.query ?? "").trim();
     try {
-      const url = new URL("https://wger.de/api/v2/exercise/search/");
-      url.searchParams.set("term", query || "squat");
-      url.searchParams.set("language", "english");
+      // The former /exercise/search/ endpoint was removed by Wger (HTTP 404).
+      const url = new URL("https://wger.de/api/v2/exerciseinfo/");
+      url.searchParams.set("name__search", query || "squat");
+      url.searchParams.set("language", "2"); // English
+      url.searchParams.set("limit", "24");
       const response = await fetch(url, {
         signal: AbortSignal.timeout(6000),
         headers: { Accept: "application/json" },

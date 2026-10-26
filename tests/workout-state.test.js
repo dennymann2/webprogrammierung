@@ -195,12 +195,28 @@ test("successful completion updates history, next routine, weights and summary w
   assert.equal(saved.programs[0].next_routine_index, 1);
   assert.equal(saved.programs[0].routines[0].exercises[0].current_weight, 82.5);
   assert.equal(saved.routines[0].exercises[0].current_weight, 82.5);
-  assert.equal(saved.routines[1].exercises[0].current_weight, 80);
+  // Workout B shares the identical linear squat, so it moves with Workout A.
+  assert.equal(saved.routines[1].exercises[0].current_weight, 82.5);
+  assert.equal(saved.programs[0].routines[1].exercises[0].current_weight, 82.5);
   const replayed = reduce(saved, "COMPLETE_WORKOUT_SUCCESS", response);
   assert.equal(replayed.programs[0].next_routine_index, 1);
   assert.equal(replayed.history.length, 1);
   const newSession = reduce(saved, "START_WORKOUT", { routineId: 10 });
   assert.equal(newSession.activeSession.exercises[0].sets[0].weight, 82.5);
+});
+
+test("only linear lifts with the same scheme in the same program share progression", () => {
+  const data = structuredClone(bootstrap);
+  data.programs[0].routines[1].exercises[0] = { ...exercise, id: 21, progression_type: "double", target_reps_max: 8 };
+  data.programs.push({ id: 2, name: "Anderer Plan", is_active: false, next_routine_index: 0, routines: [{ ...routine, id: 30, program_id: 2, exercises: [{ ...exercise, id: 31 }] }] });
+  const state = reduce(reduce(initialState, "LOAD_BOOTSTRAP_DATA", data), "START_WORKOUT", { routineId: 10, requestId: "test-session-002" });
+  const saved = reduce(state, "COMPLETE_WORKOUT_SUCCESS", {
+    workout: { id: 60, routine_id: 10, request_id: "test-session-002", sets: [] },
+    progressionChanges: [{ exercise_id: 1, newWeight: 82.5, failureStreak: 0 }],
+  });
+  assert.equal(saved.programs[0].routines[0].exercises[0].current_weight, 82.5);
+  assert.equal(saved.programs[0].routines[1].exercises[0].current_weight, 80);
+  assert.equal(saved.programs[1].routines[0].exercises[0].current_weight, 80);
 });
 
 test("a late completion response cannot clear a different session", () => {

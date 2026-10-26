@@ -31,19 +31,24 @@ const axisStyle = { fill: "#a1a1aa", fontSize: 11 };
 
 export default function Analytics({ data }) {
   const [period, setPeriod] = useState("4");
-  const [exerciseId, setExerciseId] = useState(() =>
-    String(
-      data.exercises.find((exercise) =>
-        data.workouts.some((workout) =>
-          workSets(workout).some(
-            (set) => set.exercise_id === exercise.id && set.weight > 0,
+  // Data can arrive after mount (reload during an active workout), so the
+  // default selection is derived on every render instead of frozen in state.
+  const [chosenExerciseId, setExerciseId] = useState("");
+  const exerciseId = data.exercises.some(
+    (exercise) => String(exercise.id) === chosenExerciseId,
+  )
+    ? chosenExerciseId
+    : String(
+        data.exercises.find((exercise) =>
+          data.workouts.some((workout) =>
+            workSets(workout).some(
+              (set) => set.exercise_id === exercise.id && set.weight > 0,
+            ),
           ),
-        ),
-      )?.id ||
-        data.exercises[0]?.id ||
-        "",
-    ),
-  );
+        )?.id ||
+          data.exercises[0]?.id ||
+          "",
+      );
   const [volumeMode, setVolumeMode] = useState("total");
   const selectedExercise = data.exercises.find(
     (exercise) => exercise.id === Number(exerciseId),

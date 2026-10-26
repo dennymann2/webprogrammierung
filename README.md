@@ -145,6 +145,8 @@ Der Trainingsabschluss speichert Workout, Sätze, neue Gewichte, Fehlversuche un
 
 Beim konfigurierten Grenzwert für aufeinanderfolgende Fehlversuche wird das Gewicht um `deload_percent` reduziert, auf 2,5 kg gerundet und der Fehlversuchszähler zurückgesetzt. Erfolgreiche Sätze setzen den Zähler entsprechend der gewählten Regel zurück.
 
+Kommt eine linear progressierte Übung mit identischem Schema (Sätze × Wiederholungen) in mehreren Routinen desselben Programms vor, teilen sich diese Einträge ein Arbeitsgewicht und einen Fehlversuchszähler. Beispiel: Die Kniebeuge in StrongLifts Workout A und B steigt nach jeder Einheit, unabhängig davon, welches Workout trainiert wurde. Manuelle Gewichtsänderungen im Routine-Editor werden ebenso übernommen. Double-Progression-Übungen bleiben pro Routine getrennt, damit unterschiedliche Wiederholungsbereiche eigene Gewichte behalten.
+
 PRs verwenden den geschätzten Epley-1RM: **Gewicht × (1 + Wiederholungen / 30)**. Nur ein Wert über dem bisherigen Maximum ist ein neuer Rekord. Nach einem abgeschlossenen Training rotiert das Programm zur nächsten Routine; nach der letzten Routine beginnt es wieder mit der ersten.
 
 ## Externe Dienste und Offline-Verhalten
@@ -157,16 +159,16 @@ curl -X POST http://localhost:3001/api/ai/generate-routine \
   -d '{"prompt":"Einfacher Plan für den Muskelaufbau","daysPerWeek":3,"equipment":"all","goal":"muscle"}'
 ```
 
-Die Übungssuche versucht die öffentliche Wger-API. Ist sie nicht erreichbar, liefert der Server gekennzeichnete lokale Ergebnisse. Die App bleibt nutzbar, wenn im Prüfungsraum keine Internetverbindung besteht.
+Die Übungssuche fragt live die öffentliche Wger-API ab (`/api/v2/exerciseinfo/?name__search=…&language=2`; der frühere Endpunkt `/exercise/search/` wurde von Wger entfernt). Ist sie nicht erreichbar, liefert der Server gekennzeichnete lokale Ergebnisse. Die App bleibt nutzbar, wenn im Prüfungsraum keine Internetverbindung besteht.
 
 Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Programm über OpenAI zu erstellen. Ohne Schlüssel oder bei einem API-Fehler übernimmt ein regelbasierter Generator, der Trainingshäufigkeit, Ziel und Ausrüstung berücksichtigt. Die Herkunft beziehungsweise der Fallback wird in der Antwort und in der Oberfläche kenntlich gemacht. Auch automatisch erzeugte Programme werden vor dem Speichern serverseitig geprüft.
 
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 16 automatisierte Integrationstests für Datenbank, API, Validierung, Progression, PRs, Idempotenz und Offline-Fallback.
+- 37 automatisierte Tests (Integration und Reducer) für Datenbank, API, Validierung, Progression, PRs, Idempotenz und Offline-Fallback.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
-- Die externe Wger-Verbindung lieferte in der Testumgebung den markierten Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.
+- Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.
 
 Offizielle Schnittstellendokumentation: [Wger API](https://wger.readthedocs.io/en/latest/api/api.html), [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses).

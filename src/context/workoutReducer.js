@@ -1,3 +1,5 @@
+import { sharesProgression } from "../../server/progression.js";
+
 export const WORKOUT_STORAGE_KEY = "liftin.workout.v2";
 export const LEGACY_WORKOUT_STORAGE_KEY = "liftin.activeWorkout";
 
@@ -214,13 +216,19 @@ export function workoutReducer(state, action) {
       // A replay can arrive after a newer bootstrap/another workout. Its old
       // progression must never overwrite the authoritative current prescription.
       const changes = !alreadySaved && Array.isArray(response.progressionChanges) ? response.progressionChanges : [];
-      const updateRoutine = (routine) => Number(routine.id) !== Number(routineId) ? routine : {
+      const completedRoutine = state.routines.find((routine) => Number(routine.id) === Number(routineId));
+      const programId = completedRoutine?.program_id;
+      // Mirrors the server: shared linear lifts move together across the program.
+      const linked = (routine, exercise) => Number(routine.id) === Number(routineId) ||
+        (programId != null && routine.program_id === programId &&
+          completedRoutine.exercises.some((source) => sharesProgression(source, exercise)));
+      const updateRoutine = (routine) => ({
         ...routine,
         exercises: routine.exercises.map((exercise) => {
-          const change = changes.find((item) => item.exercise_id === exercise.exercise_id);
+          const change = linked(routine, exercise) && changes.find((item) => item.exercise_id === exercise.exercise_id);
           return change ? { ...exercise, current_weight: change.newWeight, failure_streak: change.failureStreak } : exercise;
         }),
-      };
+      });
       const programs = state.programs.map((program) => ({
         ...program,
         next_routine_index: !alreadySaved && program.is_active && program.routines?.some((routine) => Number(routine.id) === Number(routineId))

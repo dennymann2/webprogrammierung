@@ -621,4 +621,79 @@ describe("Liftin API integration", { concurrency: false }, () => {
       ),
     );
   });
+  test("a shared linear lift keeps one working weight across the program's routines", async () => {
+    let data = await bootstrap();
+    const [workoutA, workoutB] = activeProgram(data).routines;
+    const squatA = workoutA.exercises.find((exercise) => exercise.name === "Squat");
+    const squatB = () =>
+      activeProgram(data).routines[1].exercises.find((exercise) => exercise.name === "Squat");
+    await patchConfig(squatA.id, {
+      progression_type: "linear",
+      current_weight: 100,
+      target_sets: squatB().target_sets,
+      target_reps_min: 5,
+      target_reps_max: 5,
+    });
+    data = await bootstrap();
+    assert.equal(squatB().current_weight, 100);
+    const routineA = activeProgram(data).routines[0];
+    const result = await complete(workoutPayload(routineA));
+    data = await bootstrap();
+    assert.equal(findConfig(data, squatA.id).current_weight, 102.5);
+    assert.equal(squatB().current_weight, 102.5);
+    assert.equal(squatB().routine_id, workoutB.id);
+    assert.ok(
+      result.progressionChanges.some(
+        (change) => change.exerciseName === "Squat" && change.newWeight === 102.5,
+      ),
+    );
+    // Different program: the Upper/Lower squat uses double progression and stays put.
+    const otherSquat = data.programs
+      .find((program) => !program.is_active && program.name.includes("Upper/Lower"))
+      .routines.flatMap((routine) => routine.exercises)
+      .find((exercise) => exercise.name === "Squat");
+    assert.equal(otherSquat.current_weight, 70);
+  });
+
+  test("Wger live search uses exerciseinfo and maps the response", async (context) => {
+    const originalFetch = globalThis.fetch;
+    let requested;
+    context.mock.method(globalThis, "fetch", (url, options) => {
+      if (new URL(url).hostname !== "wger.de") return originalFetch(url, options);
+      requested = new URL(url);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            count: 1,
+            results: [
+              {
+                id: 73,
+                category: { id: 11, name: "Chest" },
+                equipment: [{ id: 1, name: "Barbell" }],
+                translations: [
+                  { language: 1, name: "Bankdrücken", description: "<p>DE</p>" },
+                  { language: 2, name: "Bench Press", description: "<p>Lay down on a bench.</p>" },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    const result = await request("/external/wger?query=bench");
+    assert.equal(requested.pathname, "/api/v2/exerciseinfo/");
+    assert.equal(requested.searchParams.get("name__search"), "bench");
+    assert.equal(result.status, 200);
+    assert.equal(result.data.fallback, false);
+    assert.equal(result.data.source, "wger");
+    assert.deepEqual(result.data.exercises[0], {
+      name: "Bench Press",
+      muscle_group: "Chest",
+      equipment: "barbell",
+      bar_weight: 20,
+      description: "Lay down on a bench.",
+      external_id: 73,
+    });
+  });
 });

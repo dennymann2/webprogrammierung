@@ -17,7 +17,7 @@ import {
   validateWorkout,
   routeId,
 } from "./validators.js";
-import { evaluateProgression, epley } from "./progression.js";
+import { evaluateProgression, epley, sharesProgression } from "./progression.js";
 import { externalRouter } from "./external.js";
 
 export const app = express();
@@ -75,6 +75,19 @@ class RequestError extends Error {
     this.errors = errors;
     this.status = status;
   }
+}
+
+// Same exercise in other routines of the program (excluding the given config).
+const programSiblings = db.prepare(`SELECT re.* FROM routine_exercises re
+  JOIN routines r ON r.id = re.routine_id
+  WHERE r.program_id = ? AND re.exercise_id = ? AND re.id != ?`);
+const updateProgressionState = db.prepare(
+  "UPDATE routine_exercises SET current_weight = ?, failure_streak = ? WHERE id = ?",
+);
+function linkedConfigs(programId, config) {
+  return programSiblings
+    .all(programId, config.exercise_id, config.id)
+    .filter((sibling) => sharesProgression(sibling, config));
 }
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
@@ -162,12 +175,28 @@ app.patch("/api/routine-exercises/:id", (req, res) => {
   if (!existing) return notFound(res, "Die Routineübung");
   const { data, errors } = validateRoutineExercise(req.body, existing);
   if (Object.keys(errors).length) return invalid(res, errors);
-  db.prepare(
-    `UPDATE routine_exercises SET target_sets=@target_sets, target_reps_min=@target_reps_min,
-    target_reps_max=@target_reps_max, current_weight=@current_weight, rest_success_sec=@rest_success_sec,
-    rest_fail_sec=@rest_fail_sec, progression_type=@progression_type, weight_increment=@weight_increment,
-    deload_threshold=@deload_threshold, deload_percent=@deload_percent WHERE id=@id`,
-  ).run({ ...data, id });
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE routine_exercises SET target_sets=@target_sets, target_reps_min=@target_reps_min,
+      target_reps_max=@target_reps_max, current_weight=@current_weight, rest_success_sec=@rest_success_sec,
+      rest_fail_sec=@rest_fail_sec, progression_type=@progression_type, weight_increment=@weight_increment,
+      deload_threshold=@deload_threshold, deload_percent=@deload_percent WHERE id=@id`,
+    ).run({ ...data, id });
+    // Keep a shared linear lift on one working weight across the program.
+    const { program_id } = db
+      .prepare("SELECT program_id FROM routines WHERE id = ?")
+      .get(existing.routine_id);
+    for (const sibling of linkedConfigs(program_id, {
+      ...data,
+      id,
+      exercise_id: existing.exercise_id,
+    }))
+      updateProgressionState.run(
+        data.current_weight,
+        data.failure_streak,
+        sibling.id,
+      );
+  })();
   res.json(
     getRoutine(existing.routine_id).exercises.find(
       (exercise) => exercise.id === id,
@@ -349,9 +378,12 @@ const completeWorkout = db.transaction((data) => {
       }
     });
     const change = evaluateProgression(exercise, sets);
-    db.prepare(
-      "UPDATE routine_exercises SET current_weight = ?, failure_streak = ? WHERE id = ?",
-    ).run(change.newWeight, change.failureStreak, exercise.id);
+    for (const config of [exercise, ...linkedConfigs(routine.program_id, exercise)])
+      updateProgressionState.run(
+        change.newWeight,
+        change.failureStreak,
+        config.id,
+      );
     progressionChanges.push({
       exercise_id: exercise.exercise_id,
       exerciseName: exercise.name,

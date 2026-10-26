@@ -1,6 +1,19 @@
 export const epley = (weight, reps) =>
   reps > 0 ? weight * (1 + reps / 30) : 0;
 
+/**
+ * Linear lifts with an identical sets × reps scheme share one working weight
+ * within a program (e.g. Squat in StrongLifts Workout A and B). Callers must
+ * ensure both configurations belong to the same program.
+ */
+export const sharesProgression = (a, b) =>
+  a.exercise_id === b.exercise_id &&
+  a.progression_type === "linear" &&
+  b.progression_type === "linear" &&
+  a.target_sets === b.target_sets &&
+  a.target_reps_min === b.target_reps_min &&
+  a.target_reps_max === b.target_reps_max;
+
 /** The server's prescription, never client target_reps, determines progression. */
 export function evaluateProgression(config, loggedSets) {
   const sets = loggedSets
