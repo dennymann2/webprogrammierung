@@ -1,0 +1,447 @@
+import "dotenv/config";
+import express from "express";
+import { fileURLToPath } from "node:url";
+import { resolve, dirname } from "node:path";
+import { existsSync } from "node:fs";
+import db, {
+  getPrograms,
+  getRoutine,
+  getWorkout,
+  getWorkouts,
+  createRoutine,
+} from "./db.js";
+import {
+  validateExercise,
+  validateRoutine,
+  validateRoutineExercise,
+  validateWorkout,
+  routeId,
+} from "./validators.js";
+import { evaluateProgression, epley } from "./progression.js";
+import { externalRouter } from "./external.js";
+
+export const app = express();
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
+  // This is a local, single-user application. Prevent websites from writing to localhost.
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin) {
+    try {
+      const origin = new URL(req.headers.origin);
+      const requestHost = new URL(`http://${req.headers.host}`).hostname;
+      if (
+        origin.hostname !== requestHost &&
+        !(
+          ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(requestHost)
+        )
+      ) {
+        return res
+          .status(403)
+          .json({
+            errors: {
+              origin: "Anfragen von fremden Websites sind nicht erlaubt.",
+            },
+          });
+      }
+    } catch {
+      return res
+        .status(403)
+        .json({ errors: { origin: "Ungültiger Anfrageursprung." } });
+    }
+  }
+  next();
+});
+app.use(express.json({ limit: "256kb" }));
+
+function invalid(res, errors) {
+  return res.status(400).json({ errors });
+}
+function validId(req, res) {
+  const id = routeId(req.params.id);
+  if (!id) invalid(res, { id: "Die ID muss eine positive ganze Zahl sein." });
+  return id;
+}
+function notFound(res, resource) {
+  return res
+    .status(404)
+    .json({ errors: { id: `${resource} wurde nicht gefunden.` } });
+}
+class RequestError extends Error {
+  constructor(errors, status = 400) {
+    super("Ungültige Anfrage");
+    this.errors = errors;
+    this.status = status;
+  }
+}
+
+app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/api/bootstrap", (_req, res) =>
+  res.json({
+    programs: getPrograms(),
+    exercises: db.prepare("SELECT * FROM exercises ORDER BY id").all(),
+    workouts: getWorkouts(),
+  }),
+);
+app.get("/api/workouts/:id", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  const workout = getWorkout(id);
+  return workout ? res.json(workout) : notFound(res, "Das Training");
+});
+app.get("/api/analytics", (_req, res) => {
+  const workouts = getWorkouts();
+  const records = db
+    .prepare(
+      `SELECT exercise_id, exercise_name,
+    MAX(weight * (1 + completed_reps / 30.0)) AS estimated_1rm,
+    MAX(weight) AS max_weight FROM set_logs WHERE set_type != 'warmup' AND completed_reps > 0 GROUP BY exercise_id`,
+    )
+    .all();
+  res.json({
+    workouts,
+    records,
+    totalVolume: workouts.reduce(
+      (sum, workout) => sum + workout.total_volume,
+      0,
+    ),
+  });
+});
+
+app.post("/api/exercises", (req, res) => {
+  const { data, errors } = validateExercise(req.body);
+  if (Object.keys(errors).length) return invalid(res, errors);
+  if (
+    db
+      .prepare("SELECT id FROM exercises WHERE name = ? COLLATE NOCASE")
+      .get(data.name)
+  )
+    return invalid(res, {
+      name: "Eine Übung mit diesem Namen existiert bereits.",
+    });
+  const result = db
+    .prepare(
+      "INSERT INTO exercises(name,muscle_group,equipment,bar_weight) VALUES (@name,@muscle_group,@equipment,@bar_weight)",
+    )
+    .run(data);
+  res
+    .status(201)
+    .json(
+      db
+        .prepare("SELECT * FROM exercises WHERE id = ?")
+        .get(result.lastInsertRowid),
+    );
+});
+app.post("/api/routines", (req, res) => {
+  const { data, errors } = validateRoutine(req.body);
+  if (Object.keys(errors).length) return invalid(res, errors);
+  if (!db.prepare("SELECT id FROM programs WHERE id = ?").get(data.program_id))
+    return invalid(res, {
+      program_id: "Das gewählte Programm existiert nicht.",
+    });
+  data.exercises.forEach((exercise, index) => {
+    if (
+      !db
+        .prepare("SELECT id FROM exercises WHERE id = ?")
+        .get(exercise.exercise_id)
+    )
+      errors[`exercises.${index}.exercise_id`] =
+        "Die gewählte Übung existiert nicht.";
+  });
+  if (Object.keys(errors).length) return invalid(res, errors);
+  res.status(201).json(createRoutine(data));
+});
+app.patch("/api/routine-exercises/:id", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  const existing = db
+    .prepare("SELECT * FROM routine_exercises WHERE id = ?")
+    .get(id);
+  if (!existing) return notFound(res, "Die Routineübung");
+  const { data, errors } = validateRoutineExercise(req.body, existing);
+  if (Object.keys(errors).length) return invalid(res, errors);
+  db.prepare(
+    `UPDATE routine_exercises SET target_sets=@target_sets, target_reps_min=@target_reps_min,
+    target_reps_max=@target_reps_max, current_weight=@current_weight, rest_success_sec=@rest_success_sec,
+    rest_fail_sec=@rest_fail_sec, progression_type=@progression_type, weight_increment=@weight_increment,
+    deload_threshold=@deload_threshold, deload_percent=@deload_percent WHERE id=@id`,
+  ).run({ ...data, id });
+  res.json(
+    getRoutine(existing.routine_id).exercises.find(
+      (exercise) => exercise.id === id,
+    ),
+  );
+});
+app.post("/api/programs/:id/activate", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  if (!db.prepare("SELECT id FROM programs WHERE id = ?").get(id))
+    return notFound(res, "Das Programm");
+  db.transaction(() => {
+    db.prepare("UPDATE programs SET is_active = 0 WHERE is_active = 1").run();
+    db.prepare("UPDATE programs SET is_active = 1 WHERE id = ?").run(id);
+  })();
+  res.json(getPrograms().find((program) => program.id === id));
+});
+app.delete("/api/routines/:id", (req, res) => {
+  const id = validId(req, res);
+  if (!id) return;
+  const routine = getRoutine(id);
+  if (!routine) return notFound(res, "Die Routine");
+  const count = db
+    .prepare("SELECT COUNT(*) AS count FROM routines WHERE program_id = ?")
+    .get(routine.program_id).count;
+  if (count <= 1)
+    return invalid(res, {
+      routine: "Die letzte Routine eines Programms kann nicht gelöscht werden.",
+    });
+  db.transaction(() => {
+    db.prepare("DELETE FROM routines WHERE id = ?").run(id);
+    db.prepare(
+      "UPDATE programs SET next_routine_index = next_routine_index % ? WHERE id = ?",
+    ).run(count - 1, routine.program_id);
+  })();
+  res.status(204).end();
+});
+
+function workoutRequestFingerprint(data) {
+  // Canonicalize the actual persisted input. Retrying reordered sets is fine;
+  // reusing a request ID for different results must never silently lose edits.
+  return JSON.stringify({
+    routine_id: data.routine_id,
+    started_at: data.started_at,
+    notes: data.notes,
+    sets: data.sets
+      .map((set) => ({
+        exercise_id: set.exercise_id,
+        set_number: set.set_number,
+        set_type: set.set_type,
+        weight: set.weight,
+        target_reps: set.target_reps,
+        completed_reps: set.completed_reps,
+        rpe: set.rpe ?? null,
+      }))
+      .sort(
+        (a, b) => a.exercise_id - b.exercise_id || a.set_number - b.set_number,
+      ),
+  });
+}
+
+const completeWorkout = db.transaction((data) => {
+  if (data.request_id) {
+    const previous = db
+      .prepare(
+        "SELECT routine_id, response_json FROM workout_logs WHERE request_id = ?",
+      )
+      .get(data.request_id);
+    if (previous) {
+      const response = JSON.parse(previous.response_json);
+      if (
+        previous.routine_id !== data.routine_id ||
+        workoutRequestFingerprint(response.workout) !==
+          workoutRequestFingerprint(data)
+      ) {
+        throw new RequestError(
+          {
+            request_id:
+              "Diese Anfrage-ID wurde bereits mit anderen Trainingsdaten verwendet. Das ursprüngliche Training bleibt gespeichert.",
+          },
+          409,
+        );
+      }
+      return { response, replay: true };
+    }
+  }
+  const routine = getRoutine(data.routine_id);
+  if (!routine)
+    throw new RequestError({
+      routine_id: "Die gewählte Routine existiert nicht.",
+    });
+  if (!routine.exercises.length)
+    throw new RequestError({
+      routine_id: "Diese Routine enthält keine Übungen.",
+    });
+  const exerciseIds = new Set(
+    routine.exercises.map((exercise) => exercise.exercise_id),
+  );
+  const errors = {};
+  data.sets.forEach((set, index) => {
+    if (!exerciseIds.has(set.exercise_id))
+      errors[`sets.${index}.exercise_id`] =
+        "Diese Übung gehört nicht zur gewählten Routine.";
+  });
+  routine.exercises.forEach((exercise) => {
+    const work = data.sets.filter(
+      (set) =>
+        set.exercise_id === exercise.exercise_id && set.set_type !== "warmup",
+    );
+    if (work.length < exercise.target_sets)
+      errors[`sets.${exercise.exercise_id}`] =
+        `${exercise.name}: Bitte alle ${exercise.target_sets} Arbeitssätze abschließen (fehlgeschlagene Sätze können 0 Wiederholungen haben).`;
+  });
+  if (Object.keys(errors).length) throw new RequestError(errors);
+  const completed_at = new Date().toISOString();
+  const duration_sec = Math.max(
+    0,
+    Math.round((Date.parse(completed_at) - Date.parse(data.started_at)) / 1000),
+  );
+  const total_volume =
+    Math.round(
+      data.sets
+        .filter((set) => set.set_type !== "warmup")
+        .reduce((sum, set) => sum + set.weight * set.completed_reps, 0) * 100,
+    ) / 100;
+  const id = Number(
+    db
+      .prepare(
+        `INSERT INTO workout_logs(routine_id,routine_name,started_at,completed_at,duration_sec,total_volume,notes,request_id)
+    VALUES (@routine_id,@routine_name,@started_at,@completed_at,@duration_sec,@total_volume,@notes,@request_id)`,
+      )
+      .run({
+        ...data,
+        routine_name: routine.name,
+        completed_at,
+        duration_sec,
+        total_volume,
+      }).lastInsertRowid,
+  );
+  const insertSet =
+    db.prepare(`INSERT INTO set_logs(workout_log_id,exercise_id,exercise_name,set_number,set_type,weight,target_reps,completed_reps,rpe,is_pr)
+    VALUES (@workout_log_id,@exercise_id,@exercise_name,@set_number,@set_type,@weight,@target_reps,@completed_reps,@rpe,@is_pr)`);
+  const progressionChanges = [];
+  const newPRs = [];
+  routine.exercises.forEach((exercise) => {
+    const sets = data.sets
+      .filter((set) => set.exercise_id === exercise.exercise_id)
+      .sort((a, b) => a.set_number - b.set_number);
+    let record = db
+      .prepare(
+        `SELECT COALESCE(MAX(weight * (1 + completed_reps / 30.0)),0) AS value FROM set_logs
+      WHERE exercise_id = ? AND set_type != 'warmup' AND completed_reps > 0`,
+      )
+      .get(exercise.exercise_id).value;
+    sets.forEach((set) => {
+      const estimated1RM = epley(set.weight, set.completed_reps);
+      const is_pr =
+        set.set_type !== "warmup" && estimated1RM > record + 1e-8 ? 1 : 0;
+      const setId = Number(
+        insertSet.run({
+          ...set,
+          workout_log_id: id,
+          exercise_name: exercise.name,
+          is_pr,
+        }).lastInsertRowid,
+      );
+      if (is_pr) {
+        record = estimated1RM;
+        newPRs.push({
+          exercise_id: exercise.exercise_id,
+          exerciseName: exercise.name,
+          exercise_name: exercise.name,
+          set_id: setId,
+          set_number: set.set_number,
+          weight: set.weight,
+          reps: set.completed_reps,
+          estimated1RM: Math.round(estimated1RM * 100) / 100,
+        });
+      }
+    });
+    const change = evaluateProgression(exercise, sets);
+    db.prepare(
+      "UPDATE routine_exercises SET current_weight = ?, failure_streak = ? WHERE id = ?",
+    ).run(change.newWeight, change.failureStreak, exercise.id);
+    progressionChanges.push({
+      exercise_id: exercise.exercise_id,
+      exerciseName: exercise.name,
+      ...change,
+    });
+  });
+  const program = db
+    .prepare("SELECT * FROM programs WHERE id = ?")
+    .get(routine.program_id);
+  if (program.is_active) {
+    const count = db
+      .prepare("SELECT COUNT(*) AS count FROM routines WHERE program_id = ?")
+      .get(program.id).count;
+    db.prepare("UPDATE programs SET next_routine_index = ? WHERE id = ?").run(
+      (program.next_routine_index + 1) % count,
+      program.id,
+    );
+  }
+  const workout = getWorkout(id);
+  const response = { ...workout, workout, progressionChanges, newPRs };
+  db.prepare("UPDATE workout_logs SET response_json = ? WHERE id = ?").run(
+    JSON.stringify(response),
+    id,
+  );
+  return { response, replay: false };
+});
+
+app.post("/api/workouts/complete", (req, res) => {
+  const { data, errors } = validateWorkout(req.body);
+  if (Object.keys(errors).length) return invalid(res, errors);
+  const { response, replay } = completeWorkout(data);
+  res.status(replay ? 200 : 201).json(response);
+});
+
+app.use("/api", externalRouter);
+app.use("/api", (_req, res) =>
+  res
+    .status(404)
+    .json({ errors: { route: "Dieser API-Endpunkt existiert nicht." } }),
+);
+const distPath = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
+if (existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get("/{*splat}", (_req, res) =>
+    res.sendFile(resolve(distPath, "index.html")),
+  );
+}
+app.use((error, _req, res, _next) => {
+  if (error instanceof RequestError)
+    return res.status(error.status).json({ errors: error.errors });
+  if (error.type === "entity.parse.failed")
+    return invalid(res, { body: "Der Anfrageinhalt enthält ungültiges JSON." });
+  if (error.type === "entity.too.large")
+    return res
+      .status(413)
+      .json({ errors: { body: "Die Anfrage ist zu groß." } });
+  console.error("[Liftin API]", error.message);
+  return res
+    .status(500)
+    .json({
+      errors: {
+        server:
+          "Die Anfrage konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      },
+    });
+});
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const port = Number(process.env.PORT) || 3001;
+  const host = process.env.HOST || "127.0.0.1";
+  const server = app.listen(port, host, (error) => {
+    if (error) {
+      console.error(
+        `Liftin API konnte auf ${host}:${port} nicht starten: ${error.message}`,
+      );
+      db.close();
+      process.exit(1);
+    }
+    console.log(`Liftin API läuft unter http://${host}:${port}`);
+  });
+  const shutdown = () =>
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    });
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
+}
+
+export default app;
