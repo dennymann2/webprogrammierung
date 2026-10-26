@@ -6,7 +6,7 @@ import {
   Flame, Play, RotateCcw, Sparkles, Timer, TrendingUp, Trophy,
 } from "lucide-react";
 import GymCalculatorModal from "../components/workout/GymCalculatorModal";
-import SetCircle from "../components/workout/SetCircle";
+import SetCell from "../components/workout/SetCell";
 import { useWorkout } from "../context/WorkoutContext";
 import { cycleSet } from "../context/workoutReducer";
 import { sharesProgression } from "../../server/progression.js";
@@ -177,7 +177,7 @@ function OneTapDemo() {
     setDeadline(seconds ? Date.now() + seconds * 1000 : null);
   };
   const reset = () => { setSet(demoInitialSet); setDeadline(null); setRemaining(0); };
-  return <div className="home-guide-step home-tap-guide"><div className="home-step-heading"><span className="home-step-number home-number">01</span><h3>One-Tap Tracking</h3></div><p>Ein Tap: Satz geschafft und Pause startet. Jeder weitere Tap reduziert die Wiederholungen.</p><div className="home-demo"><SetCircle set={set} onTap={handleClick} label="Testsatz" /><div className="home-demo-copy"><strong>{set.status === "pending" ? "Probier’s aus" : set.status === "success" ? "Satz geschafft!" : <><b className="home-number">{set.completedReps}</b> von <b className="home-number">5</b> geschafft</>}</strong><span>{set.status === "pending" ? <>Ziel: <b className="home-number">5</b> Wiederholungen</> : <><Timer size={13} /> <b className="home-number">{time(remaining)}</b> {remaining ? "Pause" : "Pause vorbei"}</>}</span></div><button className="home-demo-reset" onClick={reset} aria-label="Testsatz zurücksetzen" title="Zurücksetzen"><RotateCcw size={16} /></button></div><p className="home-demo-hint">Demo · Dein Trainingslog bleibt unverändert.</p></div>;
+  return <div className="home-guide-step home-tap-guide"><div className="home-step-heading"><span className="home-step-number home-number">01</span><h3>One-Tap Tracking</h3></div><p>Ein Tap: Satz geschafft und Pause startet. Jeder weitere Tap reduziert die Wiederholungen.</p><div className="home-demo"><span className="li-root"><SetCell set={set} onTap={handleClick} label="Testsatz" /></span><div className="home-demo-copy"><strong>{set.status === "pending" ? "Probier’s aus" : set.status === "success" ? "Satz geschafft!" : <><b className="home-number">{set.completedReps}</b> von <b className="home-number">5</b> geschafft</>}</strong><span>{set.status === "pending" ? <>Ziel: <b className="home-number">5</b> Wiederholungen</> : <><Timer size={13} /> <b className="home-number">{time(remaining)}</b> {remaining ? "Pause" : "Pause vorbei"}</>}</span></div><button className="home-demo-reset" onClick={reset} aria-label="Testsatz zurücksetzen" title="Zurücksetzen"><RotateCcw size={16} /></button></div><p className="home-demo-hint">Demo · Dein Trainingslog bleibt unverändert.</p></div>;
 }
 
 function ProgressionGuide({ exercise }) {

@@ -1,23 +1,30 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Check, ChevronRight, Dumbbell, House, ListChecks, Play, RefreshCw, X } from "lucide-react";
-import { Button, Empty, ErrorBox } from "./components";
+import { CalendarDays, ChartNoAxesCombined, Check, Dumbbell, House, ListChecks, RefreshCw, X } from "lucide-react";
 import { useWorkout } from "./context/WorkoutContext";
-import ThemePicker from "./components/ThemePicker";
 import FloatingWorkoutBar from "./components/FloatingWorkoutBar";
+import { LiAlert, LiButton, LiIcon } from "./design/primitives";
+import "./design/app-shell.css";
 import HomeDashboard from "./pages/HomeDashboard";
 import ActiveWorkoutPage from "./pages/ActiveWorkoutPage";
 import RoutinesPage from "./pages/RoutinesPage";
 import HistoryPage from "./pages/HistoryPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 
+const DesignSystemPage = React.lazy(() => import("./design/DesignSystemPage"));
+
+// Labels follow the glossary in DESIGN.md §6.
 const navigation = [
-  { to: "/", name: "Startseite", short: "Home", icon: House, end: true },
-  { to: "/workout", name: "Workout", short: "Workout", icon: Dumbbell },
-  { to: "/routines", name: "Routinen", short: "Routinen", icon: ListChecks },
-  { to: "/history", name: "Verlauf", short: "Verlauf", icon: CalendarDays },
-  { to: "/analytics", name: "Statistiken", short: "Statistik", icon: ChartNoAxesCombined },
+  { to: "/", name: "Heute", icon: House, end: true },
+  { to: "/workout", name: "Training", icon: Dumbbell },
+  { to: "/routines", name: "Programme", icon: ListChecks },
+  { to: "/history", name: "Verlauf", icon: CalendarDays },
+  { to: "/analytics", name: "Statistik", icon: ChartNoAxesCombined },
 ];
+
+function Wordmark() {
+  return <Link to="/" className="li-wordmark" aria-label="Liftin’ – Heute">liftin<span>’</span></Link>;
+}
 
 export default function App() {
   const { programs, exercises, history, activeSession, loading, error, storageError, refresh, dispatch } = useWorkout();
@@ -26,10 +33,10 @@ export default function App() {
   const location = useLocation();
   const notify = useCallback((message) => setToast(message), []);
   const current = navigation.find((item) => item.end ? location.pathname === "/" : location.pathname.startsWith(item.to));
-  const floatingVisible = !!activeSession && ["/", "/routines", "/history", "/analytics"].includes(location.pathname);
+  const liveVisible = !!activeSession && ["/", "/routines", "/history", "/analytics"].includes(location.pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${current?.name || "Liftin’"} · Liftin’`;
+    document.title = `${current?.name || (location.pathname === "/system" ? "Design System" : "Liftin’")} · Liftin’`;
   }, [location.pathname, current?.name]);
   useEffect(() => {
     if (!toast) return;
@@ -42,49 +49,77 @@ export default function App() {
   }, [dispatch, navigate]);
   const shared = { data: { programs, exercises, workouts: history }, refresh, notify, startWorkout, activeWorkout: activeSession };
   const activeProgram = programs.find((program) => program.is_active);
+  const nextRoutine = activeProgram?.routines?.[Number(activeProgram.next_routine_index || 0) % (activeProgram.routines.length || 1)];
+  // The design system reference renders outside the shell so nothing leaks in.
+  if (location.pathname === "/system") return <React.Suspense fallback={null}><DesignSystemPage /></React.Suspense>;
+  const retry = () => refresh().catch(() => {});
   return (
-    <div className={`app-shell liftin-shell ${floatingVisible ? "has-live-workout" : ""}`}>
-      <a className="skip-link" href="#main-content">Zum Inhalt springen</a>
-      <aside className="sidebar md:w-64">
-        <Link to="/" className="brand" aria-label="Liftin’ Startseite"><span className="brand-mark"><Dumbbell size={25} strokeWidth={2.5} /></span><span>liftin<span className="brand-apostrophe">’</span></span></Link>
-        <span className="workspace-tag">Dein Training. Dein Tempo.</span>
-        <nav aria-label="Hauptnavigation">
-          <div className="nav-heading">TRAINING</div>
-          {navigation.map((item) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}><item.icon size={20} strokeWidth={1.8} /><span>{item.name}</span>{item.to === "/workout" && activeSession && <i className="nav-live-dot" />}</NavLink>)}
+    <div className={`li-shell ${liveVisible ? "li-shell--live" : ""}`}>
+      <a className="li-root li-shell__skip" href="#main-content">Zum Inhalt springen</a>
+      <aside className="li-root li-shell__sidebar">
+        <Wordmark />
+        <nav className="li-shell__nav" aria-label="Hauptnavigation">
+          {navigation.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} className="li-nav-item">
+              <LiIcon icon={item.icon} />{item.name}
+            </NavLink>
+          ))}
         </nav>
-        <div className="sidebar-bottom">
-          {activeProgram && <Link className="sidebar-program" to="/routines"><span>AKTUELLES PROGRAMM</span><strong>{activeProgram.name}</strong><span>{activeProgram.routines.length} Einheiten in Rotation <ArrowUpRight size={14} /></span></Link>}
-          <ThemePicker />
-          <div className="local-status"><span className="status-dot" /><div><strong>{error ? "Verbindung unterbrochen" : "Dein persönlicher Trainingsraum"}</strong><span>Workouts lokal auf diesem Gerät</span></div></div>
-        </div>
+        {activeProgram && (
+          <Link className="li-shell__program" to="/routines">
+            <span className="li-label">Programm</span>
+            <span className="li-title-s">{activeProgram.name}</span>
+            {nextRoutine && <span className="li-body-s">Als Nächstes: {nextRoutine.name}</span>}
+          </Link>
+        )}
       </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="breadcrumb"><Link className="breadcrumb-home" to="/">Liftin’</Link><ChevronRight size={14} /><span>{current?.name || "Trainingsraum"}</span></div>
-          <div className="mobile-brand"><Link to="/" aria-label="Liftin’ Startseite">liftin<span>’</span></Link></div>
-          <div className="topbar-right"><div className="mobile-theme"><ThemePicker compact /></div><span className="local-pill"><span className="status-dot" />{loading ? "Daten werden geladen" : error ? "Verbindung prüfen" : "Bereit für deinen nächsten Satz"}</span><span className="avatar" aria-label="Persönlicher Trainingsraum">DU</span></div>
-        </header>
-        <main id="main-content" className="main-content" tabIndex={-1}>
-          {storageError && <ErrorBox error={typeof storageError === "string" ? storageError : "Browserspeicher nicht verfügbar. Lass diesen Tab bis zum Trainingsabschluss geöffnet."} />}
-          {loading && programs.length === 0 && !activeSession ? <div className="loading-skeleton" role="status" aria-label="Trainingsdaten werden geladen"><div /><div /><div /></div> : error && !programs.length && !activeSession ? <div className="load-state"><ErrorBox error={error} /><Button icon={RefreshCw} onClick={() => refresh().catch(() => {})}>Erneut verbinden</Button><p className="muted">Frontend und Backend gemeinsam mit npm run dev starten.</p></div> : <>
-            {error && <div className="connection-warning"><ErrorBox error={error} /><button className="text-link" onClick={() => refresh().catch(() => {})}>Erneut verbinden</button></div>}
-            <Routes>
-              <Route path="/" element={<HomeDashboard />} />
-              <Route path="/workout" element={<ActiveWorkoutPage />} />
-              <Route path="/routines" element={<RoutinesPage {...shared} />} />
-              <Route path="/history" element={<HistoryPage />} />
-              <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/programs" element={<Navigate to="/routines" replace />} />
-              <Route path="/exercises" element={<Navigate to="/routines?tab=exercises" replace />} />
-              <Route path="*" element={<Empty title="Diese Seite gibt es nicht." text="Dein nächstes Training wartet auf der Startseite."><Link className="button" to="/">Zur Startseite</Link></Empty>} />
-            </Routes>
-          </>}
-        </main>
-        <footer className="app-footer"><span>Jede Wiederholung zählt.</span><span>LIFTIN’ · TRAINING MIT FORTSCHRITT</span></footer>
-      </div>
-      {floatingVisible && <FloatingWorkoutBar />}
-      <nav className="bottom-tab-bar" aria-label="Mobile Hauptnavigation">{navigation.map((item) => <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `bottom-tab ${isActive ? "active" : ""}`}><span className="tab-icon"><item.icon size={22} strokeWidth={1.8} />{item.to === "/workout" && activeSession && <i className="nav-live-dot" />}</span><span>{item.short}</span></NavLink>)}</nav>
-      {toast && <div className="toast" role="status"><Check size={18} />{toast}<button aria-label="Hinweis schließen" onClick={() => setToast("")}><X size={16} /></button></div>}
+      <header className="li-root li-shell__mobilebar">
+        <Wordmark />
+      </header>
+
+      <main id="main-content" className="li-shell__main" tabIndex={-1}>
+        {storageError && <div className="li-root"><LiAlert variant="danger" label="Speicher">{typeof storageError === "string" ? storageError : "Browserspeicher nicht verfügbar. Lass diesen Tab bis zum Trainingsende offen."}</LiAlert></div>}
+        {loading && programs.length === 0 && !activeSession ? (
+          <p className="li-root li-label" role="status">Daten werden geladen</p>
+        ) : error && !programs.length && !activeSession ? (
+          <div className="li-root li-shell__state">
+            <LiAlert variant="danger" label="Fehler">Server nicht erreichbar. Starte <code>npm run dev</code> und lade die Seite neu.</LiAlert>
+            <LiButton icon={RefreshCw} onClick={retry}>Erneut verbinden</LiButton>
+          </div>
+        ) : <>
+          {error && <div className="li-root li-shell__state"><LiAlert variant="danger" label="Verbindung">Änderungen werden lokal gehalten, bis der Server wieder erreichbar ist.</LiAlert><LiButton variant="ghost" icon={RefreshCw} onClick={retry}>Erneut verbinden</LiButton></div>}
+          <Routes>
+            <Route path="/" element={<HomeDashboard />} />
+            <Route path="/workout" element={<ActiveWorkoutPage />} />
+            <Route path="/routines" element={<RoutinesPage {...shared} />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/programs" element={<Navigate to="/routines" replace />} />
+            <Route path="/exercises" element={<Navigate to="/routines?tab=exercises" replace />} />
+            <Route path="*" element={
+              <div className="li-root li-empty">
+                <h1 className="li-title-l">Seite nicht gefunden</h1>
+                <p className="li-body-s">Diese Adresse gibt es in Liftin’ nicht.</p>
+                <Link className="li-button" to="/">Zu Heute</Link>
+              </div>
+            } />
+          </Routes>
+        </>}
+      </main>
+
+      {liveVisible && <FloatingWorkoutBar />}
+      <nav className="li-root li-shell__tabs" aria-label="Mobile Hauptnavigation">
+        {navigation.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end} className="li-shell__tab">
+            <LiIcon icon={item.icon} size={24} />{item.name}
+          </NavLink>
+        ))}
+      </nav>
+      {toast && (
+        <div className="li-root li-shell__toast">
+          <div className="li-toast" role="status"><LiIcon icon={Check} />{toast}<button type="button" aria-label="Hinweis schließen" onClick={() => setToast("")}><LiIcon icon={X} size={16} /></button></div>
+        </div>
+      )}
     </div>
   );
 }

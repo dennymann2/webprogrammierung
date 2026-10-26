@@ -8,8 +8,9 @@ import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/manrope/latin-600.css";
 import "@fontsource/manrope/latin-700.css";
 import "@fontsource/manrope/latin-800.css";
+import "@fontsource-variable/saira/wdth.css";
+import "./design/tokens.css";
 import App from "./App.jsx";
-import { ThemeProvider } from "./context/ThemeContext";
 import { WorkoutProvider } from "./context/WorkoutContext";
 import "./styles.css";
 import "./shell.css";
@@ -17,11 +18,9 @@ import "./shell.css";
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
-      <ThemeProvider>
-        <WorkoutProvider>
-          <App />
-        </WorkoutProvider>
-      </ThemeProvider>
+      <WorkoutProvider>
+        <App />
+      </WorkoutProvider>
     </BrowserRouter>
   </React.StrictMode>,
 );

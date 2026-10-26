@@ -49,6 +49,18 @@ test("successful and failed taps use distinct rests; time follows the clock afte
   assert.equal(pending.activeSession.exercises[0].sets[0].status, "pending");
 });
 
+test("logging a set stores weight and reps in one step and starts the matching rest", () => {
+  const hit = reduce(started(), "LOG_SET", { exerciseIndex: 0, setIndex: 0, weight: 82.5, completedReps: 5 });
+  assert.deepEqual((({ weight, completedReps, status }) => ({ weight, completedReps, status }))(hit.activeSession.exercises[0].sets[0]), { weight: 82.5, completedReps: 5, status: "success" });
+  assert.equal(hit.restTimer.totalSec, 90);
+  const miss = reduce(hit, "LOG_SET", { exerciseIndex: 0, setIndex: 1, weight: 82.5, completedReps: 3 });
+  assert.equal(miss.activeSession.exercises[0].sets[1].status, "fail");
+  assert.equal(miss.restTimer.mode, "fail");
+  assert.equal(miss.restTimer.totalSec, 180);
+  assert.equal(reduce(hit, "LOG_SET", { exerciseIndex: 0, setIndex: 1, weight: 82.5, completedReps: -1 }), hit);
+  assert.equal(reduce(hit, "LOG_SET", { exerciseIndex: 0, setIndex: 9, weight: 82.5, completedReps: 5 }), hit);
+});
+
 test("timer adjustment uses actual remaining duration and clamps at zero", () => {
   let state = reduce(started(), "START_REST_TIMER", { seconds: 90, mode: "fail" });
   state = reduce(state, "ADJUST_REST_TIMER", { deltaSec: 30 }, now + 20000);

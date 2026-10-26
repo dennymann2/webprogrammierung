@@ -1,24 +1,32 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Dumbbell, Timer } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useWorkout } from "../context/WorkoutContext";
+import { LiIcon } from "../design/primitives";
 import { time } from "../lib";
+import ElapsedTime from "./ElapsedTime";
 
+/** A running training seen from another page: name, duration, rest, way back. */
 export default function FloatingWorkoutBar() {
   const { activeSession, restTimer } = useWorkout();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
   if (!activeSession) return null;
-  const seconds = Math.max(0, Math.floor((now - new Date(activeSession.startedAt).getTime()) / 1000));
   return (
-    <aside className="floating-workout" aria-label="Laufendes Workout">
-      <div className="live-symbol"><Dumbbell size={21} /></div>
-      <div className="live-name"><span><i /> Workout läuft</span><strong>{activeSession.routineName}</strong></div>
-      <div className="live-times"><span className="font-mono tabular-nums">{time(seconds)}<small> Trainingszeit</small></span>{restTimer.isRunning && <span className="live-rest"><Timer size={13} /><span className="font-mono tabular-nums">{time(restTimer.remainingSec)}</span><small> Pause</small></span>}</div>
-      <Link to="/workout" className="button compact"><span>Zurück zum Workout</span><ArrowRight size={17} /></Link>
+    <aside className="li-root li-livebar" aria-label="Laufendes Training">
+      <div className="li-livebar__name">
+        <span className="li-label">Training läuft</span>
+        <span className="li-title-s">{activeSession.routineName}</span>
+      </div>
+      <div className="li-readout">
+        <span className="li-label">Dauer</span>
+        <span className="li-numeric-m"><ElapsedTime startedAt={activeSession.startedAt} /></span>
+      </div>
+      {restTimer.isRunning ? (
+        <div className="li-readout li-livebar__rest">
+          <span className="li-label">Pause</span>
+          <span className="li-numeric-m">{time(restTimer.remainingSec)}</span>
+        </div>
+      ) : <span />}
+      <Link to="/workout" className="li-button">Zum Training<LiIcon icon={ArrowRight} /></Link>
     </aside>
   );
 }

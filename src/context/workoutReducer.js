@@ -176,6 +176,15 @@ export function workoutReducer(state, action) {
         return { ...exercise, sets: exercise.sets.map((item, index) => index === payload.setIndex ? next : item) };
       });
     }
+    case "LOG_SET": {
+      // Konsole „Satz loggen“: Gewicht und tatsächliche Wiederholungen in einem Schritt
+      // übernehmen und – wie beim Tipp auf den Satz – die passende Pause starten.
+      const exercise = state.activeSession?.exercises[payload.exerciseIndex];
+      if (!exercise?.sets[payload.setIndex] || !validNumber(payload.completedReps, 0, 100, true)) return state;
+      const next = workoutReducer(state, { type: "UPDATE_SET_DETAILS", payload: { exerciseIndex: payload.exerciseIndex, setIndex: payload.setIndex, details: { weight: payload.weight, completedReps: payload.completedReps } }, now });
+      const logged = next.activeSession.exercises[payload.exerciseIndex].sets[payload.setIndex];
+      return { ...next, restTimer: startTimer(logged.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, logged.status, now) };
+    }
     case "INJECT_WARMUP_SETS": {
       const additions = payload.warmupSetsArray ?? payload.warmupSets ?? payload.sets;
       if (!Array.isArray(additions) || !state.activeSession) return state;

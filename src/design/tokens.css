@@ -1,0 +1,225 @@
+/*
+  Liftin' Instrument — design tokens.
+  Source of truth for every visual value. DESIGN.md explains when to use what.
+
+  Three layers, read top to bottom:
+    1. Base      --li-{palette}-{step}, --li-space-{n} ...   raw values, never used in components
+    2. Semantic  --li-color-{role}, --li-type-{style}-* ...   what components consume
+    3. Component --li-{component}-{property}                  only where a component needs its own knob
+
+  Prefix --li- keeps the system separate from the legacy variables (--bg, --accent ...)
+  until the migration is finished.
+*/
+
+/* ───────────────────────── 1. Base ───────────────────────── */
+:root {
+  /* Graphite: cool, slightly blue neutral. Not Tailwind zinc. */
+  --li-graphite-1000: #07090c;
+  --li-graphite-950: #0b0d11;
+  --li-graphite-900: #11141a;
+  --li-graphite-850: #171b22;
+  --li-graphite-800: #1e232c;
+  --li-graphite-700: #2a303b;
+  --li-graphite-600: #3a414e;
+  --li-graphite-500: #535b6a;
+  --li-graphite-400: #7a8393;
+  --li-graphite-300: #a0a8b5;
+  --li-graphite-200: #c6ccd5;
+  --li-graphite-100: #e3e6eb;
+  --li-graphite-50: #f5f6f8;
+
+  /* Amber dial: the signal. */
+  --li-amber-300: #ffcf5c;
+  --li-amber-500: #ffb000;
+  --li-amber-700: #a87400;
+  --li-amber-950: #2b1f05;
+
+  /* Readout colors: only for results, never decoration. */
+  --li-green-500: #5ed38c;
+  --li-green-950: #0f2a1b;
+  --li-red-500: #ff5f52;
+  --li-red-950: #2e1311;
+  --li-cyan-500: #3de0c8;
+  --li-cyan-950: #0b2a27;
+
+  /* Type */
+  --li-font-family: "Saira Variable", "Saira", ui-sans-serif, system-ui, sans-serif;
+  --li-width-condensed: 62.5%;
+  --li-width-semi: 87.5%;
+  --li-width-normal: 100%;
+  --li-width-wide: 125%;
+
+  /* Space: 4px base unit */
+  --li-space-0: 0;
+  --li-space-1: 2px;
+  --li-space-2: 4px;
+  --li-space-3: 8px;
+  --li-space-4: 12px;
+  --li-space-5: 16px;
+  --li-space-6: 24px;
+  --li-space-7: 32px;
+  --li-space-8: 48px;
+  --li-space-9: 64px;
+  --li-space-10: 96px;
+
+  /* Motion */
+  --li-duration-instant: 80ms;
+  --li-duration-fast: 140ms;
+  --li-duration-base: 220ms;
+  --li-duration-slow: 400ms;
+  --li-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --li-ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+  --li-ease-linear: linear;
+}
+
+/* ───────────────────────── 2. Semantic ───────────────────────── */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: elevation is a lighter surface plus a line. Never a shadow. */
+  --li-color-bg-inset: var(--li-graphite-1000);
+  --li-color-bg-canvas: var(--li-graphite-950);
+  --li-color-bg-panel: var(--li-graphite-900);
+  --li-color-bg-raised: var(--li-graphite-850);
+  --li-color-bg-hover: var(--li-graphite-800);
+  --li-color-bg-scrim: rgb(7 9 12 / 0.84);
+
+  /* Text */
+  --li-color-text-max: var(--li-graphite-50);
+  --li-color-text-primary: var(--li-graphite-100);
+  --li-color-text-secondary: var(--li-graphite-300);
+  --li-color-text-tertiary: var(--li-graphite-400);
+  --li-color-text-disabled: var(--li-graphite-500);
+  --li-color-text-on-signal: var(--li-graphite-950);
+
+  /* Lines */
+  --li-color-line: var(--li-graphite-700);
+  --li-color-line-strong: var(--li-graphite-600);
+  --li-color-line-max: var(--li-graphite-100);
+  --li-color-segment-off: var(--li-graphite-800);
+
+  /* Signal: active, now, the one primary action. Budget: one filled signal element per view. */
+  --li-color-signal: var(--li-amber-500);
+  --li-color-signal-hover: var(--li-amber-300);
+  --li-color-signal-pressed: var(--li-amber-700);
+  --li-color-signal-tint: var(--li-amber-950);
+
+  /* Readouts */
+  --li-color-hit: var(--li-green-500);
+  --li-color-hit-tint: var(--li-green-950);
+  --li-color-miss: var(--li-red-500);
+  --li-color-miss-tint: var(--li-red-950);
+  --li-color-record: var(--li-cyan-500);
+  --li-color-record-tint: var(--li-cyan-950);
+  --li-color-danger: var(--li-red-500);
+
+  /* Focus */
+  --li-focus-ring: 0 0 0 2px var(--li-color-bg-canvas), 0 0 0 4px var(--li-color-signal);
+
+  /* Shape: hardware. Corners are square; only geometric data (dials) is round. */
+  --li-radius-none: 0;
+  --li-radius-dial: 50%;
+  --li-border-width: 1px;
+  --li-border-width-strong: 2px;
+
+  /* Text styles: size / line-height / weight / width / tracking */
+  --li-type-numeric-hero-size: clamp(88px, 18vw, 136px);
+  --li-type-numeric-hero-leading: 0.82;
+  --li-type-numeric-hero-weight: 700;
+  --li-type-numeric-hero-width: var(--li-width-condensed);
+
+  --li-type-numeric-xl-size: 72px;
+  --li-type-numeric-xl-leading: 0.85;
+  --li-type-numeric-xl-weight: 700;
+  --li-type-numeric-xl-width: var(--li-width-condensed);
+
+  --li-type-numeric-l-size: 44px;
+  --li-type-numeric-l-leading: 0.9;
+  --li-type-numeric-l-weight: 700;
+  --li-type-numeric-l-width: var(--li-width-condensed);
+
+  --li-type-numeric-m-size: 28px;
+  --li-type-numeric-m-leading: 1;
+  --li-type-numeric-m-weight: 650;
+  --li-type-numeric-m-width: var(--li-width-condensed);
+
+  --li-type-numeric-s-size: 17px;
+  --li-type-numeric-s-leading: 1.2;
+  --li-type-numeric-s-weight: 600;
+  --li-type-numeric-s-width: var(--li-width-semi);
+
+  --li-type-title-l-size: clamp(28px, 4vw, 36px);
+  --li-type-title-l-leading: 1;
+  --li-type-title-l-weight: 700;
+  --li-type-title-l-width: var(--li-width-semi);
+
+  --li-type-title-m-size: 21px;
+  --li-type-title-m-leading: 1.15;
+  --li-type-title-m-weight: 650;
+  --li-type-title-m-width: var(--li-width-normal);
+
+  --li-type-title-s-size: 16px;
+  --li-type-title-s-leading: 1.3;
+  --li-type-title-s-weight: 600;
+  --li-type-title-s-width: var(--li-width-normal);
+
+  --li-type-body-size: 15px;
+  --li-type-body-leading: 1.5;
+  --li-type-body-weight: 400;
+
+  --li-type-body-s-size: 13px;
+  --li-type-body-s-leading: 1.45;
+  --li-type-body-s-weight: 400;
+
+  --li-type-label-size: 11px;
+  --li-type-label-leading: 1.2;
+  --li-type-label-weight: 600;
+  --li-type-label-width: var(--li-width-wide);
+  --li-type-label-tracking: 0.14em;
+
+  /* Layout */
+  --li-layout-sidebar: 232px;
+  --li-layout-content-max: 1200px;
+  --li-layout-gutter: var(--li-space-6);
+  --li-layout-gutter-mobile: var(--li-space-5);
+  --li-layout-tabbar: 64px;
+  --li-layout-columns: 12;
+  --li-layout-columns-mobile: 4;
+}
+
+/* Density: "glance" for the active workout (read at arm's length, sweaty hands),
+   "dense" for history and analytics (read seated, compare rows). */
+:root,
+[data-density="dense"] {
+  --li-control-height: 36px;
+  --li-control-height-l: 44px;
+  --li-row-height: 40px;
+  --li-panel-padding: var(--li-space-5);
+  --li-set-cell-size: 36px;
+}
+[data-density="glance"] {
+  --li-control-height: 52px;
+  --li-control-height-l: 64px;
+  --li-row-height: 56px;
+  --li-panel-padding: var(--li-space-6);
+  --li-set-cell-size: 52px;
+}
+
+/* ───────────────────────── 3. Component ───────────────────────── */
+:root {
+  --li-button-padding-x: var(--li-space-5);
+  --li-segment-gap: 2px;
+  --li-segment-height: 8px;
+  --li-dial-stroke: 6px;
+  --li-tag-height: 22px;
+  --li-touch-min: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --li-duration-instant: 0ms;
+    --li-duration-fast: 0ms;
+    --li-duration-base: 0ms;
+    --li-duration-slow: 0ms;
+  }
+}

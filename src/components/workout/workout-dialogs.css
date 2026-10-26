@@ -1,0 +1,30 @@
+/* Contents of the training dialogs: set inspector, summary, plate and warm-up calculator. Tokens only. */
+.li-inspector { display: grid; gap: var(--li-space-6); }
+.li-inspector__weight { width: 5ch; padding: 0; border: 0; background: transparent; text-align: right; color: var(--li-color-text-max); font-family: inherit; -moz-appearance: textfield; appearance: textfield; }
+.li-inspector__weight::-webkit-inner-spin-button, .li-inspector__weight::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.li-summary__metrics { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--li-space-5); align-items: end; padding-bottom: var(--li-space-5); border-bottom: var(--li-border-width) solid var(--li-color-line); }
+.li-summary__name { display: flex; align-items: center; gap: var(--li-space-3); min-width: 0; }
+.li-summary__value { display: grid; justify-items: end; gap: var(--li-space-1); text-align: right; }
+.li-summary__reason { display: block; }
+.li-calc__inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--li-space-5); align-items: end; }
+.li-calc__weight { display: grid; grid-template-columns: auto auto minmax(64px, 1fr) auto auto; gap: var(--li-space-2); }
+.li-calc__weight .li-input { text-align: center; }
+.li-calc__panel { display: grid; gap: var(--li-space-5); }
+.li-calc__totals { display: flex; gap: var(--li-space-7); }
+.li-calc__plate { display: flex; align-items: center; gap: var(--li-space-3); }
+.li-calc__swatch { width: var(--li-space-4); height: var(--li-space-5); }
+.li-barbell { width: 100%; height: auto; max-height: 200px; padding: var(--li-space-4) 0; background: var(--li-color-bg-inset); border: var(--li-border-width) solid var(--li-color-line); }
+.li-barbell text { font-family: var(--li-font-family); }
+.li-barbell__sleeve { fill: var(--li-color-text-tertiary); }
+.li-barbell__shaft { fill: var(--li-color-line-strong); }
+.li-barbell__collar { fill: var(--li-color-text-secondary); }
+
+@media (max-width: 899px) {
+  .li-calc__inputs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .li-summary__metrics { grid-template-columns: 1fr 1fr; }
+  .li-summary__metrics > :first-child { grid-column: 1 / -1; }
+  .li-calc__weight { grid-template-columns: auto minmax(64px, 1fr) auto; }
+  .li-calc__weight > .li-button:nth-child(1), .li-calc__weight > .li-button:nth-child(5) { display: none; }
+}
