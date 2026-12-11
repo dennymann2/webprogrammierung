@@ -21,9 +21,10 @@ import {
 } from "./validators.js";
 import { evaluateProgression, epley, sharesProgression } from "./progression.js";
 import { externalRouter } from "./external.js";
+import { knowledgeRouter, knowledgeSummary } from "./knowledge-routes.js";
 
 /**
- * Express-API der Liftin'-App.
+ * Express-API von Gainmaster.
  *
  * Alle Datenbankzugriffe laufen über better-sqlite3. Die Bibliothek arbeitet
  * synchron: Eine Anfrage blockiert die DB nur für Millisekunden, und
@@ -33,9 +34,35 @@ import { externalRouter } from "./external.js";
 export const app = express();
 // Kein "X-Powered-By: Express" – verrät unnötig den Technologie-Stack.
 app.disable("x-powered-by");
+
+// DNS-Rebinding-Schutz: Eine fremde Domain, die auf 127.0.0.1 zeigt, schickt
+// ihren eigenen Host-Header mit – und würde die Origin-Prüfung unten bestehen.
+// Deshalb nur Anfragen an bekannte lokale Hostnamen annehmen. Wer den Server
+// bewusst im Netz freigibt (HOST=0.0.0.0), schaltet die Prüfung damit ab.
+const exposedToNetwork = ["0.0.0.0", "::"].includes(process.env.HOST);
+const allowedHosts = new Set(["localhost", "127.0.0.1", "[::1]", process.env.HOST].filter(Boolean));
+app.use((req, res, next) => {
+  if (exposedToNetwork) return next();
+  let hostname = "";
+  try {
+    hostname = new URL(`http://${req.headers.host}`).hostname;
+  } catch {
+    // Ungültiger Host-Header: unten abgelehnt.
+  }
+  if (allowedHosts.has(hostname)) return next();
+  return res.status(421).json({ errors: { host: "Unbekannter Host. Die App ist nur lokal erreichbar." } });
+});
+
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
+  // Die gebaute SPA lädt nur eigene Dateien (Schriften sind gebündelt). Eingebettet
+  // werden darf sie nirgends – das verhindert Clickjacking auf Löschen/Aktivieren.
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  );
   if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
   // Lokale Ein-Personen-App ohne Login: Ohne diese Prüfung könnte jede fremde
   // Website per fetch() an http://localhost:3001 Daten schreiben (CSRF).
@@ -86,10 +113,11 @@ function notFound(res, resource) {
 // Fachlicher Fehler mit Feld-Meldungen. Wird er in einer Transaktion geworfen,
 // rollt SQLite alles zurück; die Fehler-Middleware am Ende macht daraus HTTP 400/409.
 class RequestError extends Error {
-  constructor(errors, status = 400) {
+  constructor(errors, status = 400, extra = {}) {
     super("Ungültige Anfrage");
     this.errors = errors;
     this.status = status;
+    this.extra = extra;
   }
 }
 
@@ -109,9 +137,15 @@ function linkedConfigs(programId, config) {
     .filter((sibling) => sharesProgression(sibling, config));
 }
 
-const exerciseByName = db.prepare(
-  "SELECT id FROM exercises WHERE name = ? COLLATE NOCASE",
-);
+// Doppelte Namen erkennen, auch bei Umlauten: SQLites NOCASE faltet nur ASCII
+// („Ärm“ ≠ „ärm“). Der Katalog ist klein, daher wird in JavaScript verglichen.
+const allExerciseNames = db.prepare("SELECT id, name FROM exercises");
+const exerciseByName = {
+  get: (name) => {
+    const key = name.toLocaleLowerCase("de");
+    return allExerciseNames.all().find((exercise) => exercise.name.toLocaleLowerCase("de") === key);
+  },
+};
 const exerciseById = db.prepare("SELECT * FROM exercises WHERE id = ?");
 function insertExercise(data) {
   const result = db
@@ -142,13 +176,17 @@ const insertConfig = db.prepare(
 );
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
-app.get("/api/bootstrap", (_req, res) =>
+app.get("/api/bootstrap", (_req, res) => {
+  const programs = getPrograms();
   res.json({
-    programs: getPrograms(),
+    programs,
+    // Flache Routinenliste zusätzlich zur Verschachtelung in den Programmen.
+    routines: programs.flatMap((program) => program.routines),
     exercises: db.prepare("SELECT * FROM exercises ORDER BY id").all(),
     workouts: getWorkouts(),
-  }),
-);
+    knowledge: knowledgeSummary(),
+  });
+});
 app.get("/api/workouts/:id", (req, res) => {
   const id = validId(req, res);
   if (!id) return;
@@ -200,7 +238,16 @@ app.post("/api/routines", (req, res) => {
         "Die gewählte Übung existiert nicht.";
   });
   if (Object.keys(errors).length) return invalid(res, errors);
-  res.status(201).json(createRoutine(data));
+  const created = db.transaction(() => {
+    const routine = createRoutine(data);
+    // Wie bei PUT: Eine neue Routine mit geteilter linearer Progression gibt
+    // ihr Gewicht an die Schwester-Routinen weiter. Sonst überschriebe das
+    // nächste Training einer Schwester still das hier eingetragene Gewicht.
+    for (const config of routine.exercises)
+      syncLinkedWeights(routine.program_id, config);
+    return routine;
+  })();
+  res.status(201).json(created);
 });
 // Komplette Routinenbearbeitung: umbenennen, umsortieren, ändern, hinzufügen und
 // entfernen in einem Schritt und in einer Transaktion. Beibehaltene Übungen
@@ -264,7 +311,8 @@ app.post("/api/routines/:id/exercises", (req, res) => {
     const validated = validateExercise(custom);
     for (const [key, value] of Object.entries(validated.errors))
       errors[`exercise.${key}`] = value;
-    if (!validated.errors.name && exerciseByName.get(validated.data.name))
+    // Kein Objekt übergeben → validateExercise liefert nur errors, kein data.
+    if (validated.data && !validated.errors.name && exerciseByName.get(validated.data.name))
       errors["exercise.name"] = "Eine Übung mit diesem Namen existiert bereits.";
     newExercise = validated.data;
   } else if (!errors.exercise_id) {
@@ -346,18 +394,28 @@ app.delete("/api/routines/:id", (req, res) => {
   if (!id) return;
   const routine = getRoutine(id);
   if (!routine) return notFound(res, "Die Routine");
-  const count = db
-    .prepare("SELECT COUNT(*) AS count FROM routines WHERE program_id = ?")
-    .get(routine.program_id).count;
-  if (count <= 1)
+  const order = db
+    .prepare("SELECT id FROM routines WHERE program_id = ? ORDER BY day_order, id")
+    .all(routine.program_id)
+    .map((row) => row.id);
+  if (order.length <= 1)
     return invalid(res, {
       routine: "Die letzte Routine eines Programms kann nicht gelöscht werden.",
     });
   db.transaction(() => {
+    const { next_routine_index: next } = db
+      .prepare("SELECT next_routine_index FROM programs WHERE id = ?")
+      .get(routine.program_id);
+    // „Als Nächstes“ soll auf dieselbe Routine zeigen wie vorher: Liegt die
+    // gelöschte davor, rückt alles eine Position nach vorn. War sie selbst die
+    // nächste, ist es danach ihre Nachfolgerin (am Ende: wieder die erste).
+    const removed = order.indexOf(id);
+    const shifted = removed < next % order.length ? next - 1 : next;
     db.prepare("DELETE FROM routines WHERE id = ?").run(id);
-    db.prepare(
-      "UPDATE programs SET next_routine_index = next_routine_index % ? WHERE id = ?",
-    ).run(count - 1, routine.program_id);
+    db.prepare("UPDATE programs SET next_routine_index = ? WHERE id = ?").run(
+      shifted % (order.length - 1),
+      routine.program_id,
+    );
   })();
   res.status(204).end();
 });
@@ -413,8 +471,10 @@ const completeWorkout = db.transaction((data) => {
       .get(data.request_id);
     if (previous) {
       const response = JSON.parse(previous.response_json);
+      // routine_id ist NULL, wenn die Routine inzwischen gelöscht wurde (ON DELETE SET NULL);
+      // der Fingerabdruck der gespeicherten Antwort enthält die ursprüngliche ID weiterhin.
       if (
-        previous.routine_id !== data.routine_id ||
+        (previous.routine_id !== null && previous.routine_id !== data.routine_id) ||
         workoutRequestFingerprint(response.workout) !==
           workoutRequestFingerprint(data)
       ) {
@@ -424,6 +484,8 @@ const completeWorkout = db.transaction((data) => {
               "Diese Anfrage-ID wurde bereits mit anderen Trainingsdaten verwendet. Das ursprüngliche Training bleibt gespeichert.",
           },
           409,
+          // Das gespeicherte Ergebnis mitschicken, damit der Client die Sitzung abschließen kann.
+          { saved: response },
         );
       }
       return { response, replay: true };
@@ -576,6 +638,7 @@ app.post("/api/workouts/complete", (req, res) => {
 });
 
 app.use("/api", externalRouter);
+app.use("/api", knowledgeRouter);
 app.use("/api", (_req, res) =>
   res
     .status(404)
@@ -594,14 +657,14 @@ if (existsSync(distPath)) {
 // Interne Details landen nur im Server-Log, nie in der Antwort an den Browser.
 app.use((error, _req, res, _next) => {
   if (error instanceof RequestError)
-    return res.status(error.status).json({ errors: error.errors });
+    return res.status(error.status).json({ ...error.extra, errors: error.errors });
   if (error.type === "entity.parse.failed")
     return invalid(res, { body: "Der Anfrageinhalt enthält ungültiges JSON." });
   if (error.type === "entity.too.large")
     return res
       .status(413)
       .json({ errors: { body: "Die Anfrage ist zu groß." } });
-  console.error("[Liftin API]", error.message);
+  console.error("[Gainmaster API]", error.message);
   return res
     .status(500)
     .json({
@@ -623,12 +686,12 @@ if (
   const server = app.listen(port, host, (error) => {
     if (error) {
       console.error(
-        `Liftin API konnte auf ${host}:${port} nicht starten: ${error.message}`,
+        `Gainmaster API konnte auf ${host}:${port} nicht starten: ${error.message}`,
       );
       db.close();
       process.exit(1);
     }
-    console.log(`Liftin API läuft unter http://${host}:${port}`);
+    console.log(`Gainmaster API läuft unter http://${host}:${port}`);
   });
   // Sauberes Beenden: offene Verbindungen abschließen und SQLite schließen (WAL wird zurückgeschrieben).
   const shutdown = () =>

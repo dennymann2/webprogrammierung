@@ -1,6 +1,8 @@
-# Liftin'
+# Gainmaster
 
-Eine vollständige lokale Trainings-App mit React, Vite, Tailwind CSS, Express und SQLite. Programme planen, Arbeitssätze protokollieren, Pausen stoppen und den Fortschritt anhand der Trainingshistorie verfolgen. Die Gewichte für das nächste Training passen sich automatisch an die tatsächlich erreichten Wiederholungen an.
+Eine Fitness-App, mit der man neben physischen Gains auch sein Wissen erweitert. Lokale Full-Stack-Anwendung mit React, Vite, Express und SQLite: Programme planen, Arbeitssätze protokollieren, Pausen stoppen und den Fortschritt anhand der Trainingshistorie verfolgen. Die Gewichte für das nächste Training passen sich automatisch an die tatsächlich erreichten Wiederholungen an.
+
+**Pausenwissen:** In jeder Satzpause erscheint eine Karte zur Trainingslehre (Progression, Muskelaufbau, Kraft, Technik, Regeneration): Frage, drei Antworten, nach dem Antworten die Begründung mit Quelle. Der Server bewertet die Antwort und plant die Wiederholung nach dem Leitner-System (Stufe 1–5, Abstände von 1 bis 16 Tagen). Der Wissensstand steht auf der Startseite neben dem Trainingsvolumen. Die App hieß früher „Liftin’“.
 
 ## Starten
 
@@ -13,7 +15,7 @@ npm run dev
 
 Danach die App unter **http://localhost:5173** öffnen. Ein Befehl startet über `concurrently` das Vite-Frontend auf Port **5173** und das Express-Backend auf Port **3001**. Der Vite-Proxy leitet `/api` an `http://localhost:3001` weiter.
 
-Beim ersten Backend-Start entsteht automatisch `server/liftin.db`. Tabellen und Demo-Daten werden ohne zusätzliche Einrichtung angelegt: zwei komplette Programme, zwölf Übungen und acht Trainings mit Sätzen aus den letzten vier Wochen. Bestehende Daten bleiben bei einem Neustart erhalten.
+Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen und Demo-Daten werden ohne zusätzliche Einrichtung angelegt: zwei komplette Programme, zwölf Übungen, acht Trainings mit Sätzen aus den letzten vier Wochen, 40 Lernkarten und ein Demo-Lernstand. Bestehende Daten bleiben bei einem Neustart erhalten; eine vorhandene `server/liftin.db` aus der Zeit vor der Umbenennung wird weiterverwendet, neue Lernkarten kommen automatisch dazu.
 
 ```bash
 npm run build
@@ -37,8 +39,8 @@ Die App funktioniert ohne Schlüssel und ohne externe Dienste. Optionale Einstel
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-5.6-terra
 
-# Optional: anderer Speicherort für SQLite.
-LIFTIN_DB_PATH=./server/liftin.db
+# Optional: anderer Speicherort für SQLite (LIFTIN_DB_PATH wird weiterhin gelesen).
+GAINMASTER_DB_PATH=./server/gainmaster.db
 
 # Optional: Backend-Port für den Produktionsstart.
 PORT=3001
@@ -46,13 +48,14 @@ PORT=3001
 
 Für `npm run dev` den Backend-Port bei **3001** belassen, damit er mit dem konfigurierten Vite-Proxy übereinstimmt. Der API-Schlüssel bleibt ausschließlich auf dem Server und darf keinen `VITE_`-Präfix erhalten.
 
-Zum Zurücksetzen der Demo den Server beenden, `server/liftin.db` und gegebenenfalls die zugehörigen Dateien `server/liftin.db-wal` / `server/liftin.db-shm` entfernen und neu starten. Dadurch gehen gespeicherte Trainings und Änderungen verloren.
+Zum Zurücksetzen der Demo den Server beenden, `server/gainmaster.db` (bzw. eine ältere `server/liftin.db`) und gegebenenfalls die zugehörigen `-wal`- und `-shm`-Dateien entfernen und neu starten. Dadurch gehen gespeicherte Trainings und Änderungen verloren.
 
 ## Aufbau
 
-- `src/`: React-SPA mit Trainingsansicht, Programmen, Übungskatalog, Historie und Analytics; Tailwind und CSS übernehmen die Gestaltung.
+- `src/`: React-SPA mit Trainingsansicht, Programmen, Übungskatalog, Historie und Analytics.
+- `DESIGN.md` und `src/design/`: eigenes Design-System „Instrument“ (Tokens, Komponenten, React-Primitives). Unter `/system` ist jede Komponente live zu sehen. App-Rahmen und Trainingsansicht nutzen es bereits; Startseite, Programme, Verlauf und Statistik sind noch im vorherigen Stil (Tailwind und CSS) und folgen.
 - `src/pages/RoutinesPage.jsx`: Reiter für Programme & Routinen, Übungsbibliothek sowie die beiden externen Schnittstellen (Wger Explorer, AI Generator).
-- `src/pages/HistoryPage.jsx`: Activity-Heatmap (`src/components/history/ActivityCalendar.jsx`) mit Tagesfilter und Session-Cards (`WorkoutSessionCard.jsx`) mit Dauer, Volumen, Sätzen, besten Sätzen je Übung und goldenen PR-Badges. Filter und Deep-Links stehen in der URL (`?day=2026-10-21`, `?workout=3`).
+- `src/pages/HistoryPage.jsx`: Activity-Heatmap (`src/components/history/ActivityCalendar.jsx`) mit Tagesfilter und Session-Cards (`WorkoutSessionCard.jsx`) mit Dauer, Volumen, Sätzen, besten Sätzen je Übung und PR-Badges. Filter und Deep-Links stehen in der URL (`?day=2026-10-21`, `?workout=3`).
 - `src/pages/AnalyticsPage.jsx`: Übungsauswahl (`?exercise=1`), vier KPI-Karten (Epley-1RM, Max Weight, bestes Satz-Volumen, Progressions-Trend über 4 Wochen), das eigene SVG-Liniendiagramm `src/components/analytics/ExerciseProgressChart.jsx` (1RM, Arbeitsgewicht, Volumen; Hover- und Tastatur-Tooltips) und die Muskelgruppen-Verteilung der letzten 30 Tage.
 - `src/utils/workoutStats.js`: reine Auswertungsfunktionen für Verlauf und Statistik; `src/utils/workoutMath.js`: Epley, Greedy-Scheibenrechner und Warm-up-Generator.
 - `src/context/WorkoutContext.jsx` und `workoutReducer.js`: globaler Zustand per `useReducer`, Pausentimer und Speicherung des laufenden Trainings.
@@ -62,13 +65,31 @@ Zum Zurücksetzen der Demo den Server beenden, `server/liftin.db` und gegebenenf
 - `server/progression.js`: nachvollziehbare Progressionsregeln und Epley-Berechnung.
 - `server/validators.js`: strikte serverseitige Prüfung und deutsche Fehlermeldungen je Eingabefeld.
 - `server/external.js`: Wger-Anbindung und KI- beziehungsweise regelbasierte Programmgenerierung.
+- `server/knowledge.js`: reine Lernlogik für Pausenwissen (Leitner-Stufen, Fälligkeit, Kartenauswahl, Wissensstand); `server/knowledge-routes.js`: die zugehörigen Endpunkte; `server/knowledge-cards.js`: die 40 mitgelieferten Karten mit Quellen.
+- `src/components/knowledge/RestKnowledgeCard.jsx`: die Karte in der Satzpause; `src/pages/HomeDashboard.jsx`: Startseite mit Wissensstand und drei Live-Demos.
 - `tests/api.test.js`: Integrationstests gegen eine echte Express-Instanz und eine isolierte SQLite-Datenbank.
+
+## Design-System und bewusste Abweichungen von der Vorgabe
+
+Die ursprüngliche Vorgabe sah fünf wählbare Akzentfarben, abgerundete Zink-Karten, eine 256-px-Seitenleiste ab 768 px und eine Glas-Tab-Leiste vor. Diese Teile wurden bewusst durch das Design-System in `DESIGN.md` ersetzt:
+
+- **Keine wählbaren Akzentfarben.** Farbe hat eine feste Bedeutung: Amber heißt „jetzt / aktuelle Aktion“, Grün „Ziel geschafft“, Rot „verfehlt“, Cyan „neuer Rekord“. Wäre die Farbe frei wählbar, könnte sie diese Bedeutung nicht tragen. Alle Gewichte, Timer und Wiederholungen stehen weiterhin in Ziffern gleicher Breite.
+- **Eckige Flächen, Linien statt Schatten** und eine Schrift (Saira) mit Breitenachse für Zahlen, Text und Beschriftungen.
+- **Navigation:** Seitenleiste mit 232 px ab 900 px, darunter eine Tab-Leiste mit fester Fläche statt Glaseffekt.
+
+## Sicherheit
+
+- Alle SQL-Werte gehen als Parameter in vorbereitete Statements. Die einzigen Template-Strings in SQL setzen feste Spaltennamen aus `ROUTINE_DEFAULTS` ein, nie Eingaben.
+- Jede Eingabe wird serverseitig geprüft (`server/validators.js`). Freitext wird erst nach der Längenprüfung bereinigt, damit übergroße Eingaben den Server nicht blockieren.
+- Schreibende Anfragen von fremden Websites werden abgelehnt (Origin-Prüfung). Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
+- Die ausgelieferte Seite sendet eine Content-Security-Policy und darf nicht eingebettet werden.
+- Wger- und KI-Endpunkte haben Zeitlimits und Ratenbegrenzungen; der API-Schlüssel bleibt auf dem Server.
 
 Die Anwendung ist eine **lokale Demo für eine Person**. Es gibt keine Anmeldung oder Benutzertrennung. Für eine öffentliche Mehrbenutzerinstallation müssen unter anderem Authentifizierung, Zugriffsrechte und eine passende Betriebsumgebung ergänzt werden.
 
 ## API-Beispiele
 
-`GET /api/bootstrap` liefert Programme mit verschachtelten Routinen und Übungskonfigurationen, den Übungskatalog sowie historische Workouts mit Sätzen. Die IDs in den folgenden Beispielen müssen aus dieser Antwort übernommen werden.
+`GET /api/bootstrap` liefert Programme mit verschachtelten Routinen und Übungskonfigurationen, zusätzlich eine flache Routinenliste, den Übungskatalog, historische Workouts mit Sätzen und den Wissensstand. Die IDs in den folgenden Beispielen müssen aus dieser Antwort übernommen werden.
 
 ```bash
 curl http://localhost:3001/api/bootstrap
@@ -138,6 +159,22 @@ Ungültige Daten ergeben **HTTP 400** mit konkreten deutschen Meldungen:
 
 Übungs- und Routinennamen haben 3–60 Zeichen und dürfen keine Injection-Zeichen enthalten. Gewichte liegen zwischen 0 und 500 kg in 0,25-kg-Schritten, Sätze zwischen 1 und 15, Wiederholungsgrenzen zwischen 1 und 100 mit `min <= max` (bei Double Progression `min < max`), Steigerungen zwischen 0,5 und 25 kg und die Pause nach erfolgreichen Sätzen zwischen 10 und 600 Sekunden. Das Frontend prüft dieselben Regeln bereits während der Eingabe.
 
+### Pausenwissen
+
+```bash
+# Nächste Karte für eine laufende Pause (ohne Lösung und Begründung)
+curl 'http://localhost:3001/api/knowledge/next?context=rest&exercise_id=1&workout_request_id=mein-training-001'
+
+# Antwort werten: 201 mit richtig/falsch, Begründung, Quelle und neuer Stufe
+curl -X POST http://localhost:3001/api/knowledge/cards/12/answers \
+  -H 'Content-Type: application/json' \
+  -d '{"choice":1,"context":"rest","exercise_id":1,"workout_request_id":"mein-training-001","request_id":"antwort-0001"}'
+
+curl http://localhost:3001/api/knowledge/summary
+```
+
+Die Lösung verlässt den Server erst nach dem Antworten. `choice` muss eine der angezeigten Antworten sein, `context` ist `rest`, `rest_fail` oder `library`; Pausenkarten brauchen die `workout_request_id` des laufenden Trainings. Dieselbe `request_id` liefert die gespeicherte Antwort erneut (200), mit anderer Wahl ergibt sie 409. Jede Karte zählt pro Training einmal, höchstens fünf Karten pro Training werden gewertet (sonst 409).
+
 ## Automatische Progression
 
 Der Trainingsabschluss speichert Workout, Sätze, neue Gewichte, Fehlversuche und die Programmrotation in einer SQLite-Transaktion. Ungültige oder unvollständige Trainings ändern den Zustand nicht. Aufwärmsätze zählen weder für die Progressionsentscheidung noch für PRs.
@@ -174,7 +211,7 @@ Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Program
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 63 automatisierte Tests (Integration, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression, PRs, Idempotenz, Offline-Fallback, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
+- 79 automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
 - Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.

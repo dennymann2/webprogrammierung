@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../lib.js";
-import { hydrateWorkoutState, initialState, LEGACY_WORKOUT_STORAGE_KEY, serializeWorkoutSession, WORKOUT_STORAGE_KEY, workoutReducer } from "./workoutReducer.js";
+import { hydrateWorkoutState, initialState, LEGACY_WORKOUT_STORAGE_KEY, PREVIOUS_WORKOUT_STORAGE_KEY, serializeWorkoutSession, WORKOUT_STORAGE_KEY, workoutReducer } from "./workoutReducer.js";
 
 /**
  * Globaler Trainingszustand der App.
@@ -16,7 +16,7 @@ import { hydrateWorkoutState, initialState, LEGACY_WORKOUT_STORAGE_KEY, serializ
 const WorkoutContext = createContext(null);
 // Aktionen, die das laufende Workout verändern. Während des Speicherns werden sie gesperrt.
 const sessionMutationActions = new Set([
-  "START_WORKOUT", "CYCLE_SET_STATUS", "UPDATE_SET_DETAILS", "INJECT_WARMUP_SETS",
+  "START_WORKOUT", "CYCLE_SET_STATUS", "LOG_SET", "UPDATE_SET_DETAILS", "INJECT_WARMUP_SETS",
   "ADD_SET", "REMOVE_SET", "UPDATE_SESSION_NOTES", "CANCEL_WORKOUT",
 ]);
 const storageMessage = "Dein Browser kann das laufende Training gerade nicht sichern. Lass diesen Tab bis zum Speichern geöffnet.";
@@ -31,7 +31,8 @@ function readStorage() {
       const raw = window.localStorage.getItem(key);
       try { return JSON.parse(raw); } catch { return null; }
     };
-    return { state: hydrateWorkoutState(parse(WORKOUT_STORAGE_KEY), parse(LEGACY_WORKOUT_STORAGE_KEY)), storageError: null };
+    const saved = parse(WORKOUT_STORAGE_KEY) ?? parse(PREVIOUS_WORKOUT_STORAGE_KEY);
+    return { state: hydrateWorkoutState(saved, parse(LEGACY_WORKOUT_STORAGE_KEY)), storageError: null };
   } catch {
     return { state: initialState, storageError: storageMessage };
   }
@@ -58,7 +59,8 @@ export function WorkoutProvider({ children }) {
     try {
       if (next.activeSession) window.localStorage.setItem(WORKOUT_STORAGE_KEY, JSON.stringify({ version: 2, activeSession: next.activeSession, restTimer: next.restTimer }));
       else window.localStorage.removeItem(WORKOUT_STORAGE_KEY);
-      // Den alten Eintrag erst löschen, wenn der neue erfolgreich geschrieben wurde.
+      // Die alten Einträge erst löschen, wenn der neue erfolgreich geschrieben wurde.
+      window.localStorage.removeItem(PREVIOUS_WORKOUT_STORAGE_KEY);
       window.localStorage.removeItem(LEGACY_WORKOUT_STORAGE_KEY);
       setStorageError(null);
     } catch {
@@ -114,7 +116,17 @@ export function WorkoutProvider({ children }) {
     catch (err) { return Promise.reject(err); }
     setIsCompleting(true);
     const request = (async () => {
-      const response = await api("/workouts/complete", { method: "POST", body });
+      let response;
+      try {
+        response = await api("/workouts/complete", { method: "POST", body });
+      } catch (err) {
+        // 409 mit gespeichertem Training: Der Server hatte einen früheren Versuch
+        // bereits angenommen (Antwort ging z. B. offline verloren), danach wurde
+        // weiter geändert. Das gespeicherte Training gilt; sonst bliebe die
+        // Sitzung mit jedem neuen Versuch in einem 409 stecken.
+        if (err.status !== 409 || !err.data?.saved) throw err;
+        response = { ...err.data.saved, notice: "Dieses Training war bereits gespeichert. Änderungen danach wurden nicht übernommen." };
+      }
       // Jede vor diesem Abschluss gestartete Bootstrap-Anfrage ist jetzt veraltet.
       bootstrapSequence.current += 1;
       dispatch({ type: "COMPLETE_WORKOUT_SUCCESS", payload: response, requestId: body.request_id });
@@ -151,6 +163,53 @@ export function WorkoutProvider({ children }) {
       window.removeEventListener("focus", tick);
     };
   }, [state.restTimer.isRunning, dispatch]);
+  // Pausenwissen: Mit jeder neuen Pause (neuer Endzeitpunkt) eine Karte laden – nicht bei
+  // jedem Tick. Eine noch unbeantwortete Karte bleibt stehen; offline bleibt die Karte einfach weg.
+  const knowledgeSequence = useRef(0);
+  const restEndsAt = state.restTimer.endsAt;
+  useEffect(() => {
+    const { activeSession, knowledgeCard, restTimer } = stateRef.current;
+    if (!restEndsAt || !activeSession || activeSession.knowledge?.hidden) return;
+    if (knowledgeCard && knowledgeCard.status !== "answered") return;
+    const sequence = ++knowledgeSequence.current;
+    const params = new URLSearchParams({
+      context: restTimer.mode === "fail" ? "rest_fail" : "rest",
+      workout_request_id: activeSession.request_id,
+    });
+    if (restTimer.exerciseId) params.set("exercise_id", String(restTimer.exerciseId));
+    const shown = activeSession.knowledge?.shown ?? [];
+    if (shown.length) params.set("exclude", shown.slice(-50).join(","));
+    api(`/knowledge/next?${params}`)
+      .then((data) => {
+        // Die Antwort-ID entsteht hier, nicht beim Absenden: Ein Retry nach verlorener
+        // Antwort trägt dieselbe ID und wird vom Server nicht doppelt gewertet.
+        const requestId = globalThis.crypto?.randomUUID?.() ?? `answer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        if (sequence === knowledgeSequence.current && data.card) dispatch({ type: "KNOWLEDGE_CARD_LOADED", payload: { card: data.card, requestId } });
+      })
+      .catch(() => {});
+  }, [restEndsAt, dispatch]);
+
+  const answerKnowledgeCard = useCallback(async (choice) => {
+    const { activeSession, knowledgeCard, restTimer } = stateRef.current;
+    if (!knowledgeCard || knowledgeCard.status !== "open") return;
+    dispatch({ type: "KNOWLEDGE_ANSWER_SUBMITTED", payload: { choice } });
+    try {
+      const result = await api(`/knowledge/cards/${knowledgeCard.card.id}/answers`, {
+        method: "POST",
+        body: {
+          choice,
+          context: restTimer.mode === "fail" ? "rest_fail" : "rest",
+          exercise_id: restTimer.exerciseId ?? null,
+          workout_request_id: activeSession?.request_id ?? null,
+          request_id: knowledgeCard.requestId,
+        },
+      });
+      dispatch({ type: "KNOWLEDGE_ANSWER_RESULT", payload: { result } });
+    } catch (err) {
+      dispatch({ type: "KNOWLEDGE_ANSWER_FAILED", payload: { message: err.message } });
+    }
+  }, [dispatch]);
+
   // Letzte Sicherung beim Verlassen der Seite (pagehide feuert auch auf iOS zuverlässig).
   useEffect(() => {
     const save = () => persist(stateRef.current);
@@ -160,7 +219,7 @@ export function WorkoutProvider({ children }) {
 
   // useMemo: Ein neues Kontextobjekt nur bei echten Änderungen, damit nicht jeder
   // Render des Providers alle Konsumenten neu rendert.
-  const value = useMemo(() => ({ ...state, state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout }), [state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout]);
+  const value = useMemo(() => ({ ...state, state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout, answerKnowledgeCard }), [state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout, answerKnowledgeCard]);
   return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>;
 }
 

@@ -94,8 +94,13 @@ export default function GymCalculatorModal({
   const weightId = useId();
   const [tab, setTab] = useState(barbell ? initialTab : "warmup");
   const [weight, setWeight] = useState(Number(initialWeight) || 0);
-  const knownBar = BAR_OPTIONS.some((option) => option.weight === Number(initialBarWeight));
-  const [barWeight, setBarWeight] = useState(barbell ? (knownBar ? Number(initialBarWeight) : 20) : 0);
+  // Ein eigenes Stangengewicht der Übung (z. B. 12,5-kg-Trapbar) kommt als weitere Option dazu,
+  // statt still mit 20 kg zu rechnen.
+  const exerciseBar = Number(initialBarWeight) > 0 ? Number(initialBarWeight) : 20;
+  const barOptions = BAR_OPTIONS.some((option) => option.weight === exerciseBar)
+    ? BAR_OPTIONS
+    : [{ weight: exerciseBar, label: `${formatKg(exerciseBar)} kg Übung` }, ...BAR_OPTIONS];
+  const [barWeight, setBarWeight] = useState(barbell ? exerciseBar : 0);
   const result = useMemo(() => calculatePlates(weight, barWeight), [weight, barWeight]);
   const warmups = useMemo(() => generateWarmupSets(weight, barWeight).slice(0, Math.max(0, maxWarmups)), [weight, barWeight, maxWarmups]);
   const nudge = (delta) => setWeight((value) => Math.min(500, Math.max(0, Math.round((Number(value) + delta) * 4) / 4)));
@@ -116,7 +121,7 @@ export default function GymCalculatorModal({
         </div>
         {barbell && (
           <LiChoice legend="Stange" value={barWeight} onChange={setBarWeight}
-            options={BAR_OPTIONS.map((option) => ({ value: option.weight, label: `${option.weight} kg`, ariaLabel: option.label }))} />
+            options={barOptions.map((option) => ({ value: option.weight, label: `${formatKg(option.weight)} kg`, ariaLabel: option.label }))} />
         )}
       </div>
 

@@ -1,7 +1,10 @@
 import { sharesProgression } from "../../server/progression.js";
 
-export const WORKOUT_STORAGE_KEY = "liftin.workout.v2";
+export const WORKOUT_STORAGE_KEY = "gainmaster.workout.v2";
+// Gleiches Format unter dem Namen vor der Umbenennung: Ein laufendes Training geht nicht verloren.
+export const PREVIOUS_WORKOUT_STORAGE_KEY = "liftin.workout.v2";
 export const LEGACY_WORKOUT_STORAGE_KEY = "liftin.activeWorkout";
+export const MAX_SESSION_AGE_MS = 7 * 86400000;
 
 export const emptyRestTimer = {
   isRunning: false,
@@ -19,7 +22,11 @@ export const initialState = {
   activeSession: null,
   restTimer: { ...emptyRestTimer },
   lastWorkoutSummary: null,
+  // Pausenwissen: Wissensstand vom Server und die gerade gezeigte Karte.
+  knowledge: null,
+  knowledgeCard: null,
 };
+const emptySessionKnowledge = () => ({ shown: [], answers: [], hidden: false });
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isId = (value) => (typeof value === "number" || typeof value === "string") && Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -33,7 +40,7 @@ const totalSetCount = (session) => session.exercises.reduce((total, exercise) =>
 const completedStatus = (reps, target) => reps === null ? "pending" : reps >= target ? "success" : "fail";
 
 /**
- * Tipp auf einen Satzkreis: offen → Ziel erreicht → eine Wiederholung weniger
+ * Tipp auf eine Satzzelle: offen → Ziel erreicht → eine Wiederholung weniger
  * … → 0 → wieder offen. Wird vom echten Tracker und vom Beispiel auf der
  * Startseite gemeinsam genutzt, damit sich beide identisch verhalten.
  */
@@ -66,9 +73,11 @@ function newSet(exercise, id, values = {}) {
 // Statt nur einer Restzeit wird der absolute Endzeitpunkt gespeichert. Daraus
 // lässt sich die Restzeit nach Neuladen, Tab-Wechsel oder gedrosseltem
 // setInterval jederzeit exakt neu berechnen.
-function startTimer(seconds, mode, now) {
+function startTimer(seconds, mode, now, exerciseId = null) {
   const totalSec = Math.max(0, Math.min(3600, Math.round(Number(seconds) || 0)));
-  return { isRunning: totalSec > 0, remainingSec: totalSec, totalSec, mode: mode === "fail" ? "fail" : "success", endsAt: totalSec > 0 ? now + totalSec * 1000 : null };
+  const timer = { isRunning: totalSec > 0, remainingSec: totalSec, totalSec, mode: mode === "fail" ? "fail" : "success", endsAt: totalSec > 0 ? now + totalSec * 1000 : null };
+  // Die Übung, deren Satz die Pause ausgelöst hat: Danach wählt Pausenwissen die Karte.
+  return exerciseId == null ? timer : { ...timer, exerciseId };
 }
 
 /** Timerzustand zum Zeitpunkt `now`; aufgerundet, damit „0:00“ erst beim echten Ende erscheint. */
@@ -116,6 +125,7 @@ export function workoutReducer(state, action) {
         routines: Array.isArray(data.routines) ? data.routines : programs.flatMap((program) => program.routines || []),
         exercises: Array.isArray(data.exercises) ? data.exercises : state.exercises,
         history: Array.isArray(data.workouts) ? data.workouts : Array.isArray(data.history) ? data.history : state.history,
+        knowledge: isObject(data.knowledge) ? data.knowledge : state.knowledge,
       };
     }
     case "START_WORKOUT": {
@@ -134,6 +144,7 @@ export function workoutReducer(state, action) {
           programId: routine.program_id,
           startedAt: new Date(now).toISOString(),
           notes: "",
+          knowledge: emptySessionKnowledge(),
           exercises: routine.exercises.map((exercise) => ({
             ...exercise,
             sets: Array.from({ length: numeric(exercise.target_sets, 3, 1, 15, true) }, (_, index) => newSet(exercise, `${id}-${exercise.exercise_id}-${index + 1}`, {
@@ -143,6 +154,7 @@ export function workoutReducer(state, action) {
         },
         restTimer: { ...emptyRestTimer },
         lastWorkoutSummary: null,
+        knowledgeCard: null,
       };
     }
     case "CYCLE_SET_STATUS": {
@@ -151,7 +163,7 @@ export function workoutReducer(state, action) {
       if (!set) return state;
       const nextSet = cycleSet(set);
       const next = updateExercise(state, payload.exerciseIndex, (current) => ({ ...current, sets: current.sets.map((item, index) => index === payload.setIndex ? nextSet : item) }));
-      return { ...next, restTimer: nextSet.status === "pending" ? { ...emptyRestTimer } : startTimer(nextSet.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, nextSet.status, now) };
+      return { ...next, restTimer: nextSet.status === "pending" ? { ...emptyRestTimer } : startTimer(nextSet.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, nextSet.status, now, exercise.exercise_id) };
     }
     case "UPDATE_SET_DETAILS": {
       const details = payload.details ?? payload.updates ?? payload;
@@ -183,7 +195,7 @@ export function workoutReducer(state, action) {
       if (!exercise?.sets[payload.setIndex] || !validNumber(payload.completedReps, 0, 100, true)) return state;
       const next = workoutReducer(state, { type: "UPDATE_SET_DETAILS", payload: { exerciseIndex: payload.exerciseIndex, setIndex: payload.setIndex, details: { weight: payload.weight, completedReps: payload.completedReps } }, now });
       const logged = next.activeSession.exercises[payload.exerciseIndex].sets[payload.setIndex];
-      return { ...next, restTimer: startTimer(logged.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, logged.status, now) };
+      return { ...next, restTimer: startTimer(logged.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, logged.status, now, exercise.exercise_id) };
     }
     case "INJECT_WARMUP_SETS": {
       const additions = payload.warmupSetsArray ?? payload.warmupSets ?? payload.sets;
@@ -207,7 +219,10 @@ export function workoutReducer(state, action) {
         if (exercise.sets.length >= 100) return exercise;
         const last = exercise.sets.findLast((set) => set.setType !== "warmup");
         const set = newSet(exercise, uniqueSetId(exercise, `${state.activeSession.id}-${exercise.exercise_id}-${now}`), { weight: last?.weight, targetReps: last?.targetReps });
-        return { ...exercise, sets: [...exercise.sets, set] };
+        // Ein AMRAP-Satz bleibt der letzte: Nur dann gilt der AMRAP-Bonus (server/progression.js).
+        const trailingAmrap = exercise.sets.at(-1)?.setType === "amrap";
+        const sets = trailingAmrap ? [...exercise.sets.slice(0, -1), set, exercise.sets.at(-1)] : [...exercise.sets, set];
+        return { ...exercise, sets };
       });
     }
     case "REMOVE_SET":
@@ -228,7 +243,7 @@ export function workoutReducer(state, action) {
     case "ADJUST_REST_TIMER": {
       if (!state.activeSession || !validNumber(payload.deltaSec, -3600, 3600)) return state;
       const current = state.restTimer.isRunning ? timerAt(state.restTimer, now).remainingSec : 0;
-      const next = startTimer(current + Number(payload.deltaSec), state.restTimer.mode, now);
+      const next = startTimer(current + Number(payload.deltaSec), state.restTimer.mode, now, state.restTimer.exerciseId);
       next.totalSec = Math.max(next.remainingSec, state.restTimer.totalSec + Number(payload.deltaSec), 0);
       return { ...state, restTimer: next };
     }
@@ -274,11 +289,39 @@ export function workoutReducer(state, action) {
         history: [workout, ...state.history.filter((item) => Number(item.id) !== Number(workout.id))],
         activeSession: matchesCurrent ? null : state.activeSession,
         restTimer: matchesCurrent ? { ...emptyRestTimer } : state.restTimer,
-        lastWorkoutSummary: response,
+        lastWorkoutSummary: matchesCurrent ? { ...response, knowledgeAnswers: state.activeSession.knowledge?.answers ?? [] } : response,
+        knowledgeCard: matchesCurrent ? null : state.knowledgeCard,
       };
     }
     case "CANCEL_WORKOUT":
-      return { ...state, activeSession: null, restTimer: { ...emptyRestTimer } };
+      return { ...state, activeSession: null, restTimer: { ...emptyRestTimer }, knowledgeCard: null };
+    case "KNOWLEDGE_CARD_LOADED": {
+      const card = payload.card;
+      if (!state.activeSession || !isObject(card) || !isId(card.id)) return state;
+      const knowledge = state.activeSession.knowledge ?? emptySessionKnowledge();
+      return {
+        ...state,
+        knowledgeCard: { card, requestId: String(payload.requestId ?? `answer-${card.id}-${now}`), status: "open", choice: null, result: null, error: null },
+        activeSession: { ...state.activeSession, knowledge: { ...knowledge, shown: [...knowledge.shown, card.id].slice(-50) } },
+      };
+    }
+    case "KNOWLEDGE_ANSWER_SUBMITTED":
+      return state.knowledgeCard?.status === "open" ? { ...state, knowledgeCard: { ...state.knowledgeCard, status: "grading", choice: payload.choice, error: null } } : state;
+    case "KNOWLEDGE_ANSWER_RESULT": {
+      const result = payload.result;
+      if (!state.knowledgeCard || !isObject(result) || result.card_id !== state.knowledgeCard.card.id) return state;
+      const knowledge = state.activeSession?.knowledge ?? emptySessionKnowledge();
+      return {
+        ...state,
+        knowledge: isObject(result.summary) ? result.summary : state.knowledge,
+        knowledgeCard: { ...state.knowledgeCard, status: "answered", result },
+        activeSession: state.activeSession && { ...state.activeSession, knowledge: { ...knowledge, answers: [...knowledge.answers, { card_id: result.card_id, correct: result.correct === true }] } },
+      };
+    }
+    case "KNOWLEDGE_ANSWER_FAILED":
+      return state.knowledgeCard ? { ...state, knowledgeCard: { ...state.knowledgeCard, status: "open", error: String(payload.message ?? "Die Antwort konnte nicht gespeichert werden.") } } : state;
+    case "KNOWLEDGE_HIDE_FOR_SESSION":
+      return state.activeSession ? { ...state, knowledgeCard: null, activeSession: { ...state.activeSession, knowledge: { ...(state.activeSession.knowledge ?? emptySessionKnowledge()), hidden: true } } } : state;
     case "DISMISS_WORKOUT_SUMMARY":
       return { ...state, lastWorkoutSummary: null };
     default:
@@ -302,6 +345,9 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
     exercises: Array.isArray(old.routine.exercises) ? old.routine.exercises.map((exercise) => ({ ...exercise, sets: old.sets.filter((set) => set?.exercise_id === exercise.exercise_id) })) : [],
   } : null);
   if (!session || !isId(session.routineId) || typeof session.startedAt !== "string" || !Number.isFinite(Date.parse(session.startedAt)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 20) return base;
+  // Der Server nimmt nur Trainings der letzten sieben Tage an (validators.js). Ein
+  // älterer Stand ließe sich nie mehr speichern und würde die App blockieren.
+  if (Date.parse(session.startedAt) < now - MAX_SESSION_AGE_MS) return base;
   const requestId = typeof session.request_id === "string" && /^[a-zA-Z0-9_-]{8,100}$/.test(session.request_id)
     ? session.request_id : `session-${session.routineId}-${Date.parse(session.startedAt)}`;
   let count = 0;
@@ -330,13 +376,24 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
     endsAt: Number.isFinite(rawTimer?.endsAt) && rawTimer.endsAt <= now + 3600000 ? rawTimer.endsAt : null,
     totalSec: numeric(rawTimer?.totalSec, 0, 0, 3600, true),
     mode: rawTimer?.mode === "fail" ? "fail" : "success",
+    ...(isId(rawTimer?.exerciseId) ? { exerciseId: Number(rawTimer.exerciseId) } : {}),
   }, now);
   restTimer.totalSec = Math.max(restTimer.remainingSec, restTimer.totalSec);
   return {
     ...base,
-    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Dein Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", exercises },
+    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Dein Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", knowledge: hydrateSessionKnowledge(session.knowledge), exercises },
     restTimer,
   };
+}
+
+/** Gezeigte und beantwortete Karten eines laufenden Trainings – aus dem Speicher nur geprüft übernommen. */
+function hydrateSessionKnowledge(value) {
+  if (!isObject(value)) return emptySessionKnowledge();
+  const ids = (list) => (Array.isArray(list) ? list.filter(isId).map(Number).slice(-50) : []);
+  const answers = Array.isArray(value.answers)
+    ? value.answers.filter((answer) => isObject(answer) && isId(answer.card_id)).slice(0, 50).map((answer) => ({ card_id: Number(answer.card_id), correct: answer.correct === true }))
+    : [];
+  return { shown: ids(value.shown), answers, hidden: value.hidden === true };
 }
 
 /** Die Progression berechnet allein der Server; er erwartet abgeschlossene Sätze in snake_case. */

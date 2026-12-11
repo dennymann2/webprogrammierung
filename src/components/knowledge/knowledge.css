@@ -1,0 +1,27 @@
+/* Pausenwissen-Karte. Tokens only; Antworten nie in Amber (das bleibt „Satz loggen“). */
+.li-knowledge__body { display: grid; gap: var(--li-space-5); }
+.li-knowledge__level { width: 96px; }
+.li-knowledge__options { display: grid; gap: var(--li-space-2); }
+.li-answer {
+  min-height: var(--li-control-height);
+  padding: var(--li-space-3) var(--li-space-4);
+  border: var(--li-border-width) solid var(--li-color-line-strong);
+  border-radius: var(--li-radius-none);
+  background: transparent;
+  color: var(--li-color-text-primary);
+  font: inherit;
+  font-size: var(--li-type-body-size);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--li-duration-fast) var(--li-ease-out), border-color var(--li-duration-fast) var(--li-ease-out);
+}
+.li-answer:hover:not(:disabled) { background: var(--li-color-bg-hover); border-color: var(--li-color-text-tertiary); }
+.li-answer:disabled { cursor: default; }
+.li-answer[data-state="chosen"] { border-color: var(--li-color-text-secondary); }
+.li-answer[data-state="hit"] { border-color: var(--li-color-hit); background: var(--li-color-hit-tint); color: var(--li-color-text-max); }
+.li-answer[data-state="miss"] { border-color: var(--li-color-miss); background: var(--li-color-miss-tint); color: var(--li-color-text-max); }
+.li-answer[data-state="dim"] { color: var(--li-color-text-tertiary); border-color: var(--li-color-line); }
+.li-knowledge__result { display: grid; gap: var(--li-space-3); }
+.li-knowledge__result .li-label[data-state="hit"] { color: var(--li-color-hit); }
+.li-knowledge__result .li-label[data-state="miss"] { color: var(--li-color-miss); }
+.li-knowledge__source { text-transform: none; letter-spacing: 0.02em; }

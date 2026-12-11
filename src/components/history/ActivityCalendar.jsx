@@ -6,11 +6,8 @@ import { dayKey, monthGrid } from "../../utils/workoutStats";
 const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 /**
- * Liftin' Activity Heatmap: Monatsraster, in dem jeder Trainingstag als Kreis
- * in der Theme-Akzentfarbe erscheint. Die Deckkraft (Stufe 1–4) zeigt das
- * bewegte Volumen des Tages. Die Akzentfarbe kommt ausschließlich über die
- * CSS-Variable --accent, daher wechselt der Kalender beim Theme-Wechsel ohne
- * erneutes Rendern mit.
+ * Activity Heatmap: Monatsraster, in dem jeder Trainingstag in der Signalfarbe
+ * erscheint. Die Intensität (Stufe 1–4) zeigt das bewegte Volumen des Tages.
  */
 export default function ActivityCalendar({ month, onMonthChange, activity, selectedDay, onSelectDay, onShowAll, onToday }) {
   const today = dayKey(new Date());

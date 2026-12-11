@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Each test run gets its own database; the development database is never touched.
-const testDirectory = await mkdtemp(join(tmpdir(), "liftin-tests-"));
-process.env.LIFTIN_DB_PATH = join(testDirectory, "liftin.db");
+const testDirectory = await mkdtemp(join(tmpdir(), "gainmaster-tests-"));
+process.env.GAINMASTER_DB_PATH = join(testDirectory, "gainmaster.db");
 // An empty value also prevents dotenv from loading a real key during tests.
 process.env.OPENAI_API_KEY = "";
 
@@ -44,6 +44,11 @@ async function request(path, method = "GET", body) {
   });
   const data = await response.json();
   return { status: response.status, data };
+}
+
+// DELETE answers 204 without a body, so it cannot go through request().
+async function remove(path) {
+  return (await fetch(`${baseUrl}/api${path}`, { method: "DELETE" })).status;
 }
 
 async function bootstrap() {
@@ -147,7 +152,7 @@ function assertValidation(response, field) {
   );
 }
 
-describe("Liftin API integration", { concurrency: false }, () => {
+describe("Gainmaster API integration", { concurrency: false }, () => {
   test("first startup seeds both programs, twelve exercises and eight populated historical workouts", async () => {
     const data = await bootstrap();
     assert.equal(data.programs.length, 2);
@@ -162,7 +167,7 @@ describe("Liftin API integration", { concurrency: false }, () => {
     );
     assert.ok(
       data.programs.some(
-        (program) => program.name === "Liftin' Upper/Lower Split",
+        (program) => program.name === "Gainmaster Upper/Lower Split",
       ),
     );
     for (const program of data.programs) {
@@ -832,5 +837,197 @@ describe("Liftin API integration", { concurrency: false }, () => {
       (item) => item.name === "Cable Kickback",
     );
     assert.equal(catalogEntry.description, "Hüfte strecken.");
+  });
+
+  test("unknown Host headers are refused and pages are protected by CSP and anti-framing", async () => {
+    const { request: httpRequest } = await import("node:http");
+    const status = await new Promise((resolve, reject) => {
+      const req = httpRequest(
+        `${baseUrl}/api/bootstrap`,
+        { headers: { Host: `rebind.attacker.example:${server.address().port}` } },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(status, 421);
+    const response = await fetch(`${baseUrl}/api/health`);
+    assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+  });
+
+  test("oversized markup is rejected quickly and harmless angle brackets survive", async () => {
+    const started = Date.now();
+    const flood = await request("/exercises", "POST", {
+      name: "Flood Test",
+      muscle_group: "Arms",
+      equipment: "dumbbell",
+      description: "<".repeat(200_000),
+    });
+    assertValidation(flood, "description");
+    assert.ok(Date.now() - started < 1000, "Sanitizing must not block the server.");
+    const kept = await request("/exercises", "POST", {
+      name: "Angle Curl",
+      muscle_group: "Arms",
+      equipment: "dumbbell",
+      description: "Last a < b und c > d <b>fett</b>",
+    });
+    assert.equal(kept.status, 201, JSON.stringify(kept.data));
+    assert.equal(kept.data.description, "Last a < b und c > d fett");
+  });
+
+  test("exercise names are unique regardless of umlaut case and bar weights use 0.25 kg steps", async () => {
+    const first = await request("/exercises", "POST", { name: "Ärmel Curl", muscle_group: "Arms", equipment: "dumbbell" });
+    assert.equal(first.status, 201, JSON.stringify(first.data));
+    assertValidation(
+      await request("/exercises", "POST", { name: "ärmel curl", muscle_group: "Arms", equipment: "dumbbell" }),
+      "name",
+    );
+    assertValidation(
+      await request("/exercises", "POST", { name: "Trap Bar Lift", muscle_group: "Legs", equipment: "barbell", bar_weight: 12.3 }),
+      "bar_weight",
+    );
+  });
+
+  test("a non-object custom exercise is a validation error, not a server error", async () => {
+    const routine = activeProgram(await bootstrap()).routines[0];
+    for (const exercise of [null, [], "Bizeps"]) {
+      const response = await request(`/routines/${routine.id}/exercises`, "POST", { exercise });
+      assert.equal(response.status, 400, JSON.stringify(response.data));
+    }
+  });
+
+  test("validation messages name the field and its unit", async () => {
+    const program = activeProgram(await bootstrap());
+    const response = await request("/routines", "POST", {
+      program_id: program.id,
+      name: "Zu viele Sätze",
+      exercises: [{ exercise_id: 1, target_sets: 16, current_weight: 600 }],
+    });
+    assert.equal(response.status, 400);
+    assert.match(response.data.errors["exercises.0.target_sets"], /^Die Satzanzahl muss zwischen 1 und 15 liegen\.$/);
+    assert.match(response.data.errors["exercises.0.current_weight"], /Arbeitsgewicht .*500 kg/);
+  });
+
+  test("a conflicting retry returns the stored workout so the client can finish the session", async () => {
+    const routine = await configureRoutine({ progression_type: "none" });
+    const payload = workoutPayload(routine, { request_id: "integration-conflict-saved-01" });
+    const first = await complete(payload);
+    const conflict = await request("/workouts/complete", "POST", { ...payload, notes: "Später geändert" });
+    assert.equal(conflict.status, 409);
+    assert.equal(conflict.data.saved.workout.id, first.workout.id);
+  });
+
+  test("a new routine shares its linear working weight with sibling routines", async () => {
+    const program = activeProgram(await bootstrap());
+    const squatConfig = (data) =>
+      activeProgram(data).routines[1].exercises.find((exercise) => exercise.exercise_id === 1);
+    assert.equal(squatConfig(await bootstrap()).progression_type, "linear");
+    const created = await request("/routines", "POST", {
+      program_id: program.id,
+      name: "Workout C · Squat",
+      exercises: [{ exercise_id: 1, target_sets: 5, target_reps_min: 5, target_reps_max: 5, progression_type: "linear", current_weight: 100 }],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    assert.equal(squatConfig(await bootstrap()).current_weight, 100);
+  });
+
+  test("a saved workout can still be replayed after its routine was deleted", async () => {
+    const routine = activeProgram(await bootstrap()).routines.at(-1);
+    const payload = workoutPayload(routine, { request_id: "integration-replay-deleted-01" });
+    const first = await complete(payload);
+    assert.equal(await remove(`/routines/${routine.id}`), 204);
+    const replay = await request("/workouts/complete", "POST", payload);
+    assert.equal(replay.status, 200, JSON.stringify(replay.data));
+    assert.equal(replay.data.workout.id, first.workout.id);
+  });
+
+  test("deleting a routine before the next one keeps the same routine up next", async () => {
+    const program = activeProgram(await bootstrap());
+    const created = await request("/routines", "POST", {
+      program_id: program.id,
+      name: "Workout D · Rotation",
+      exercises: [{ exercise_id: 2, target_sets: 3, target_reps_min: 5, target_reps_max: 5, progression_type: "none", current_weight: 40 }],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const routines = activeProgram(await bootstrap()).routines;
+    const nextIndex = routines.findIndex((routine) => routine.id === created.data.id);
+    database.prepare("UPDATE programs SET next_routine_index = ? WHERE id = ?").run(nextIndex, program.id);
+    assert.equal(await remove(`/routines/${routines[0].id}`), 204);
+    const after = activeProgram(await bootstrap());
+    assert.equal(after.routines[after.next_routine_index].id, created.data.id);
+  });
+
+  test("knowledge cards are seeded with a demo learning state and summarized in bootstrap", async () => {
+    const { knowledge } = await bootstrap();
+    assert.equal(knowledge.total, 40);
+    assert.equal(knowledge.topics.length, 5);
+    assert.ok(knowledge.mastered + knowledge.learning > 0, "The demo answers should show progress.");
+    assert.equal(knowledge.mastered + knowledge.learning + knowledge.new, knowledge.total);
+  });
+
+  test("the next card never reveals its answer and rest cards need a running training", async () => {
+    const next = await request("/knowledge/next?context=rest&workout_request_id=knowledge-test-training-1");
+    assert.equal(next.status, 200, JSON.stringify(next.data));
+    assert.ok(next.data.card.id);
+    assert.equal(next.data.card.options.length, 3);
+    for (const hidden of ["correct_index", "explanation", "source", "options_json"])
+      assert.equal(next.data.card[hidden], undefined, `${hidden} must stay on the server`);
+    assertValidation(await request("/knowledge/next?context=rest"), "workout_request_id");
+    assertValidation(await request("/knowledge/next?context=gym&workout_request_id=knowledge-test-training-1"), "context");
+    assertValidation(await request("/knowledge/next?context=library&exclude=1;2"), "exclude");
+  });
+
+  test("answers are graded on the server, replay safely and are capped per training", async () => {
+    const training = "knowledge-test-training-2";
+    const answerFor = async (index) => {
+      const next = await request(`/knowledge/next?context=rest&workout_request_id=${training}`);
+      return next.data.card;
+    };
+    const first = await answerFor(0);
+    const body = { choice: 0, context: "rest", workout_request_id: training, request_id: "knowledge-answer-0001" };
+    const answered = await request(`/knowledge/cards/${first.id}/answers`, "POST", body);
+    assert.equal(answered.status, 201, JSON.stringify(answered.data));
+    assert.equal(typeof answered.data.correct, "boolean");
+    assert.ok(answered.data.explanation.length >= 20);
+    assert.ok(answered.data.box_after >= 1 && answered.data.box_after <= 5);
+    assert.equal(answered.data.summary.total, 40);
+    const replay = await request(`/knowledge/cards/${first.id}/answers`, "POST", body);
+    assert.equal(replay.status, 200);
+    assert.deepEqual(replay.data, answered.data);
+    assert.equal((await request(`/knowledge/cards/${first.id}/answers`, "POST", { ...body, choice: 1 })).status, 409);
+    assert.equal(
+      (await request(`/knowledge/cards/${first.id}/answers`, "POST", { ...body, request_id: "knowledge-answer-0002" })).status,
+      409,
+      "A card counts only once per training.",
+    );
+    for (let index = 1; index < 5; index += 1) {
+      const next = await answerFor(index);
+      const result = await request(`/knowledge/cards/${next.id}/answers`, "POST", { ...body, request_id: `knowledge-answer-1${index}00` });
+      assert.equal(result.status, 201, JSON.stringify(result.data));
+    }
+    const done = await request(`/knowledge/next?context=rest&workout_request_id=${training}`);
+    assert.equal(done.data.card, null);
+    assert.equal(done.data.remaining_in_training, 0);
+    const library = (await request("/knowledge/next?context=library")).data.card;
+    assert.equal(
+      (await request(`/knowledge/cards/${library.id}/answers`, "POST", { ...body, request_id: "knowledge-answer-9999" })).status,
+      409,
+      "A sixth card in one training is not graded.",
+    );
+  });
+
+  test("invalid answers are rejected with field errors", async () => {
+    const card = (await request("/knowledge/next?context=library")).data.card;
+    const valid = { choice: 0, context: "library", request_id: "knowledge-answer-invalid-1" };
+    assertValidation(await request(`/knowledge/cards/${card.id}/answers`, "POST", { ...valid, choice: 3 }), "choice");
+    assertValidation(await request(`/knowledge/cards/${card.id}/answers`, "POST", { ...valid, choice: "1" }), "choice");
+    assertValidation(await request(`/knowledge/cards/${card.id}/answers`, "POST", { ...valid, context: "rest" }), "workout_request_id");
+    assertValidation(await request(`/knowledge/cards/${card.id}/answers`, "POST", { ...valid, request_id: "x" }), "request_id");
+    assertValidation(await request(`/knowledge/cards/${card.id}/answers`, "POST", { ...valid, exercise_id: 9999 }), "exercise_id");
+    assert.equal((await request("/knowledge/cards/99999/answers", "POST", valid)).status, 404);
   });
 });

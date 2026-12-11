@@ -37,7 +37,7 @@ test("one-tap logs all reps, then every decrement including zero, then reopens t
 test("successful and failed taps use distinct rests; time follows the clock after suspension", () => {
   const pending = started();
   const success = reduce(pending, "CYCLE_SET_STATUS", { exerciseIndex: 0, setIndex: 0 });
-  assert.deepEqual(success.restTimer, { isRunning: true, remainingSec: 90, totalSec: 90, mode: "success", endsAt: now + 90000 });
+  assert.deepEqual(success.restTimer, { isRunning: true, remainingSec: 90, totalSec: 90, mode: "success", endsAt: now + 90000, exerciseId: 1 });
   const failed = reduce(success, "CYCLE_SET_STATUS", { exerciseIndex: 0, setIndex: 0 }, now + 1000);
   assert.equal(failed.restTimer.mode, "fail");
   assert.equal(failed.restTimer.remainingSec, 180);
@@ -203,7 +203,8 @@ test("successful completion updates history, next routine, weights and summary w
   assert.equal(saved.activeSession, null);
   assert.deepEqual(saved.restTimer, emptyRestTimer);
   assert.equal(saved.history[0], response.workout);
-  assert.equal(saved.lastWorkoutSummary, response);
+  // Die Zusammenfassung trägt zusätzlich die in diesem Training beantworteten Karten.
+  assert.deepEqual(saved.lastWorkoutSummary, { ...response, knowledgeAnswers: [] });
   assert.equal(saved.programs[0].next_routine_index, 1);
   assert.equal(saved.programs[0].routines[0].exercises[0].current_weight, 82.5);
   assert.equal(saved.routines[0].exercises[0].current_weight, 82.5);
@@ -272,7 +273,7 @@ test("cancel removes only the active session and timer", () => {
 
 test("reducer sessions complete against the real API and match authoritative progression", async () => {
   // A separate in-memory database makes this test safe for existing personal data.
-  process.env.LIFTIN_DB_PATH = ":memory:";
+  process.env.GAINMASTER_DB_PATH = ":memory:";
   process.env.OPENAI_API_KEY = "";
   const { default: app } = await import("../server/index.js");
   const { db } = await import("../server/db.js");
@@ -318,3 +319,23 @@ test("reducer sessions complete against the real API and match authoritative pro
     db.close();
   }
 });
+
+test("adding a set keeps a trailing AMRAP set last so the AMRAP bonus still applies", () => {
+  const amrapRoutine = { ...routine, exercises: [{ ...exercise, progression_type: "amrap", target_sets: 2 }] };
+  let state = reduce(initialState, "LOAD_BOOTSTRAP_DATA", { ...structuredClone(bootstrap), programs: [{ ...bootstrap.programs[0], routines: [amrapRoutine] }] });
+  state = reduce(state, "START_WORKOUT", { routineId: 10, requestId: "test-session-amrap" });
+  state = reduce(state, "ADD_SET", { exerciseIndex: 0 });
+  assert.deepEqual(state.activeSession.exercises[0].sets.map((set) => set.setType), ["working", "working", "amrap"]);
+});
+
+test("a stored session older than the server's seven-day window is not restored", () => {
+  const saved = { version: 2, activeSession: serializeable(started().activeSession, now - 8 * 86400000), restTimer: emptyRestTimer };
+  assert.equal(hydrateWorkoutState(saved, null, now).activeSession, null);
+  const fresh = { version: 2, activeSession: serializeable(started().activeSession, now - 86400000), restTimer: emptyRestTimer };
+  assert.ok(hydrateWorkoutState(fresh, null, now).activeSession);
+});
+
+function serializeable(session, startedAt) {
+  return { ...session, startedAt: new Date(startedAt).toISOString() };
+}
+

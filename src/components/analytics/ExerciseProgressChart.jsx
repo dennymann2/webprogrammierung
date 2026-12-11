@@ -10,7 +10,7 @@ export const CHART_METRICS = Object.freeze({
 });
 
 const MARGIN = { top: 18, right: 18, bottom: 30, left: 52 };
-const kg = (value) => `${number(value, 1)} kg`;
+const kg = (value) => `${number(value)} kg`;
 
 /**
  * Responsives SVG-Liniendiagramm ohne Chart-Bibliothek.
@@ -123,7 +123,7 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
       </header>
 
       <div className="progress-chart-readout">
-        <strong>{number(latest[metric], 1)}<small> kg</small></strong>
+        <strong>{number(latest[metric])}<small> kg</small></strong>
         <div>
           <span>Letzte Einheit · {date(latest.date, { year: "numeric" })}</span>
           {delta !== null && (

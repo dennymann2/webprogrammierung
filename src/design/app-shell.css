@@ -14,13 +14,21 @@
 .li-shell__skip:focus { top: var(--li-space-4); }
 
 .li-wordmark {
+  display: inline-flex;
+  align-items: baseline;
   font-size: 28px;
   font-weight: 750;
   font-stretch: var(--li-width-semi);
   line-height: 1;
   color: var(--li-color-text-max);
 }
-.li-wordmark span { color: var(--li-color-signal); }
+.li-wordmark__master { font-weight: 450; color: var(--li-color-text-secondary); }
+.li-wordmark__mark {
+  width: var(--li-wordmark-mark-size);
+  height: var(--li-wordmark-mark-size);
+  margin-left: var(--li-space-1);
+  background: var(--li-color-signal);
+}
 
 /* Sidebar (desktop) */
 .li-shell__sidebar {

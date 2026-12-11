@@ -57,7 +57,7 @@ test("sets, reps, increment and rest enforce their integer ranges", () => {
     "weight_increment",
   ]);
   assert.match(validateProgression({ ...valid, rest_success_sec: "601" }).rest_success_sec, /10 und 600/);
-  assert.match(validateProgression({ ...valid, weight_increment: "26" }).weight_increment, /0.5 und 25/);
+  assert.match(validateProgression({ ...valid, weight_increment: "26" }).weight_increment, /0,5 und 25/);
 });
 
 test("double progression requires the maximum to exceed the minimum", () => {

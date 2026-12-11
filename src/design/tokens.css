@@ -1,5 +1,5 @@
 /*
-  Liftin' Instrument — design tokens.
+  Gainmaster Instrument — design tokens.
   Source of truth for every visual value. DESIGN.md explains when to use what.
 
   Three layers, read top to bottom:
@@ -213,6 +213,7 @@
   --li-dial-stroke: 6px;
   --li-tag-height: 22px;
   --li-touch-min: 44px;
+  --li-wordmark-mark-size: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

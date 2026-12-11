@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, createProgram } from "./db.js";
-import { namePattern, validateRoutineExercise } from "./validators.js";
+import { namePattern, stripTags, validateRoutineExercise } from "./validators.js";
 
 export const externalRouter = Router();
 
@@ -258,9 +258,9 @@ const decodeEntities = (text) =>
     return Number.isInteger(point) && point > 31 && point < 0x10ffff ? String.fromCodePoint(point) : " ";
   });
 const plainText = (value, max = 600) =>
+  // Cut before any regex runs, so oversized input can never stall the event loop.
   // Decode after removing tags so encoded markup stays inert text.
-  decodeEntities(String(value ?? "").replace(/<[^>]*>/g, ""))
-    .replace(/<[^>]*>/g, "")
+  stripTags(decodeEntities(stripTags(String(value ?? "").slice(0, max * 4))))
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -943,7 +943,7 @@ export function validateProgramDraft(value) {
           }
           if (!catalog.some((entry) => entry.name === item.name))
             errors[`${key}.name`] =
-              "Nur Übungen aus dem Liftin’-Katalog können gespeichert werden.";
+              "Nur Übungen aus dem Gainmaster-Katalog können gespeichert werden.";
           else if (used.has(item.name))
             errors[`${key}.name`] =
               "Eine Übung darf pro Trainingstag nur einmal vorkommen.";
@@ -1001,7 +1001,7 @@ externalRouter.post(
   },
 );
 
-externalRouter.post("/ai/save-program", (req, res) => {
+externalRouter.post("/ai/save-program", rateLimit("save", 20, 10 * 60_000), (req, res) => {
   const body = req.body ?? {};
   const { errors, data } = validateProgramDraft(body.program);
   if (body.activate !== undefined && typeof body.activate !== "boolean")

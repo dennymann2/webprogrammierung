@@ -17,7 +17,9 @@ export const PROGRESSION_TYPES = ["linear", "double", "amrap", "none"];
 export const SET_TYPES = ["warmup", "working", "amrap", "dropset"];
 
 export const WEIGHT_STEP_MESSAGE =
-  "Gewicht muss in 0.25-kg-Schritten angegeben werden";
+  "Das Gewicht muss in Schritten von 0,25 kg angegeben werden.";
+export const INCREMENT_STEP_MESSAGE =
+  "Die Steigerung muss in Schritten von 0,25 kg angegeben werden.";
 export const DOUBLE_RANGE_MESSAGE =
   "Bei Double Progression muss die maximale Wiederholungszahl größer als das Minimum sein (z.B. 8 bis 12).";
 
@@ -35,6 +37,15 @@ export const ROUTINE_DEFAULTS = {
   failure_streak: 0,
 };
 
+/**
+ * Entfernt HTML-Tags aus Freitext. Das Muster erlaubt kein „<“ innerhalb eines Tags
+ * und braucht einen Buchstaben direkt nach „<“: So läuft es linear (keine
+ * Laufzeit-Explosion bei Eingaben wie „<<<<…“) und lässt Text wie „a < b und c > d“
+ * stehen. Echter XSS-Schutz ist Reacts Escaping; das hier ist Normalisierung.
+ */
+export const stripTags = (value) =>
+  String(value).replace(/<\/?[a-z][^<>]*>/gi, "");
+
 const object = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 export const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}\s'’().,&+\-/·–—]*$/u;
@@ -47,19 +58,42 @@ export const routeId = (value) =>
     ? Number(value)
     : null;
 
+// Feldname → Bezeichnung und Einheit für konkrete Fehlermeldungen. Verschachtelte
+// Felder (sets.3.weight, exercises.0.target_sets) nutzen den letzten Teil.
+const FIELD_LABELS = {
+  target_sets: ["Die Satzanzahl"],
+  target_reps_min: ["Die minimale Wiederholungszahl"],
+  target_reps_max: ["Die maximale Wiederholungszahl"],
+  current_weight: ["Das Arbeitsgewicht", "kg"],
+  weight_increment: ["Die Steigerung", "kg"],
+  rest_success_sec: ["Die Pause nach einem geschafften Satz", "Sekunden"],
+  rest_fail_sec: ["Die Pause nach einem Fehlversuch", "Sekunden"],
+  deload_threshold: ["Die Zahl der Fehlversuche bis zum Deload"],
+  deload_percent: ["Der Deload", "%"],
+  bar_weight: ["Das Hantelgewicht", "kg"],
+  set_number: ["Die Satznummer"],
+  weight: ["Das Gewicht", "kg"],
+  target_reps: ["Die Zielwiederholungszahl"],
+  completed_reps: ["Die geschaffte Wiederholungszahl"],
+  rpe: ["Der RPE-Wert"],
+};
+const formatBound = (value) =>
+  new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);
+const isQuarterStep = (value) =>
+  Math.abs(value * 4 - Math.round(value * 4)) <= 1e-8;
+
 function number(errors, field, value, min, max, integer = false) {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value) ||
-    value < min ||
-    value > max ||
-    (integer && !Number.isInteger(value))
-  ) {
+  const [label, unit] = FIELD_LABELS[field.split(".").at(-1)] ?? ["Der Wert"];
+  const suffix = unit ? ` ${unit}` : "";
+  if (typeof value !== "number" || !Number.isFinite(value))
+    errors[field] = `${label} muss eine Zahl sein.`;
+  else if (integer && !Number.isInteger(value))
+    errors[field] = `${label} muss eine ganze Zahl sein.`;
+  else if (value < min || value > max)
     errors[field] =
-      `${integer ? "Eine ganze Zahl" : "Eine Zahl"} zwischen ${min} und ${max} ist erforderlich.`;
-    return false;
-  }
-  return true;
+      `${label} muss zwischen ${formatBound(min)} und ${formatBound(max)}${suffix} liegen.`;
+  else return true;
+  return false;
 }
 function name(errors, field, value, min = 3, max = 60) {
   if (
@@ -86,7 +120,8 @@ export function validateExercise(input) {
   enumValue(errors, "equipment", input.equipment, EQUIPMENT);
   const bar_weight =
     input.bar_weight ?? (input.equipment === "barbell" ? 20 : 0);
-  number(errors, "bar_weight", bar_weight, 0, 50);
+  if (number(errors, "bar_weight", bar_weight, 0, 50) && !isQuarterStep(bar_weight))
+    errors.bar_weight = "Das Hantelgewicht muss in Schritten von 0,25 kg angegeben werden.";
   if (input.equipment !== "barbell" && bar_weight !== 0)
     errors.bar_weight =
       "Nur Langhantelübungen dürfen ein Hantelgewicht besitzen.";
@@ -101,9 +136,10 @@ export function validateExercise(input) {
       muscle_group: input.muscle_group,
       equipment: input.equipment,
       bar_weight,
+      // Erst Typ und Länge prüfen, dann bereinigen – nie Regex auf unbegrenzte Eingaben.
       description:
-        typeof description === "string"
-          ? description.replace(/<[^>]*>/g, "").trim()
+        typeof description === "string" && description.length <= 600
+          ? stripTags(description).trim()
           : "",
     },
   };
@@ -138,19 +174,14 @@ export function validateRoutineExercise(input, existing = null) {
   }
   if (
     number(errors, "current_weight", data.current_weight, 0, 500) &&
-    Math.abs(data.current_weight * 4 - Math.round(data.current_weight * 4)) >
-      1e-8
+    !isQuarterStep(data.current_weight)
   )
     errors.current_weight = WEIGHT_STEP_MESSAGE;
-  number(errors, "weight_increment", data.weight_increment, 0.5, 25);
   if (
-    !errors.weight_increment &&
-    Math.abs(
-      data.weight_increment * 4 - Math.round(data.weight_increment * 4),
-    ) > 1e-8
+    number(errors, "weight_increment", data.weight_increment, 0.5, 25) &&
+    !isQuarterStep(data.weight_increment)
   )
-    errors.weight_increment =
-      "Die Steigerung muss in Schritten von 0,25 kg angegeben werden.";
+    errors.weight_increment = INCREMENT_STEP_MESSAGE;
   number(errors, "rest_success_sec", data.rest_success_sec, 10, 600, true);
   number(errors, "rest_fail_sec", data.rest_fail_sec, 0, 1800, true);
   number(errors, "deload_threshold", data.deload_threshold, 1, 20, true);
@@ -253,10 +284,9 @@ export function validateWorkout(input) {
       enumValue(errors, `${prefix}set_type`, set.set_type, SET_TYPES);
       if (
         number(errors, `${prefix}weight`, set.weight, 0, 500) &&
-        Math.abs(set.weight * 4 - Math.round(set.weight * 4)) > 1e-8
+        !isQuarterStep(set.weight)
       )
-        errors[`${prefix}weight`] =
-          "Das Gewicht muss durch 0,25 kg teilbar sein.";
+        errors[`${prefix}weight`] = WEIGHT_STEP_MESSAGE;
       number(errors, `${prefix}target_reps`, set.target_reps, 1, 100, true);
       number(
         errors,
@@ -294,5 +324,58 @@ export function validateWorkout(input) {
       request_id,
       sets,
     },
+  };
+}
+
+// ───────── Pausenwissen ─────────
+const KNOWLEDGE_CONTEXT_VALUES = ["rest", "rest_fail", "library"];
+const REQUEST_ID_PATTERN = /^[a-zA-Z0-9_-]{8,100}$/;
+const REQUEST_ID_MESSAGE =
+  "Die Anfrage-ID muss 8 bis 100 Buchstaben, Ziffern, Bindestriche oder Unterstriche enthalten.";
+
+/** Query von GET /api/knowledge/next. Alle Werte kommen als Strings an. */
+export function validateKnowledgeQuery(query) {
+  const errors = {};
+  const context = query.context ?? "rest";
+  enumValue(errors, "context", context, KNOWLEDGE_CONTEXT_VALUES);
+  let exercise_id = null;
+  if (query.exercise_id !== undefined && query.exercise_id !== "") {
+    exercise_id = routeId(query.exercise_id);
+    if (!exercise_id) errors.exercise_id = "Die Übungs-ID muss eine positive ganze Zahl sein.";
+  }
+  let exclude = [];
+  if (query.exclude !== undefined && query.exclude !== "") {
+    if (typeof query.exclude !== "string" || !/^\d{1,9}(,\d{1,9}){0,49}$/.test(query.exclude))
+      errors.exclude = "Höchstens 50 Karten-IDs, durch Kommas getrennt.";
+    else exclude = query.exclude.split(",").map(Number);
+  }
+  const workout_request_id = query.workout_request_id ?? null;
+  if (workout_request_id !== null && (typeof workout_request_id !== "string" || !REQUEST_ID_PATTERN.test(workout_request_id)))
+    errors.workout_request_id = REQUEST_ID_MESSAGE;
+  if (context !== "library" && workout_request_id === null && !errors.context)
+    errors.workout_request_id = "Pausenkarten gehören zu einem laufenden Training.";
+  return { errors, data: { context, exercise_id, exclude, workout_request_id } };
+}
+
+/** Body von POST /api/knowledge/cards/:id/answers. Ob `choice` zur Karte passt, prüft die Route. */
+export function validateKnowledgeAnswer(input) {
+  const errors = {};
+  if (!object(input)) return { errors: { body: "Ein JSON-Objekt ist erforderlich." } };
+  if (typeof input.choice !== "number" || !Number.isInteger(input.choice) || input.choice < 0 || input.choice > 3)
+    errors.choice = "Bitte eine der angezeigten Antworten wählen.";
+  enumValue(errors, "context", input.context, KNOWLEDGE_CONTEXT_VALUES);
+  const exercise_id = input.exercise_id ?? null;
+  if (exercise_id !== null && !positiveId(exercise_id))
+    errors.exercise_id = "Bitte eine gültige Übung angeben.";
+  if (typeof input.request_id !== "string" || !REQUEST_ID_PATTERN.test(input.request_id))
+    errors.request_id = REQUEST_ID_MESSAGE;
+  const workout_request_id = input.workout_request_id ?? null;
+  if (workout_request_id !== null && (typeof workout_request_id !== "string" || !REQUEST_ID_PATTERN.test(workout_request_id)))
+    errors.workout_request_id = REQUEST_ID_MESSAGE;
+  else if (input.context !== "library" && workout_request_id === null && !errors.context)
+    errors.workout_request_id = "Pausenkarten gehören zu einem laufenden Training.";
+  return {
+    errors,
+    data: { choice: input.choice, context: input.context, exercise_id, request_id: input.request_id, workout_request_id },
   };
 }
