@@ -4,8 +4,8 @@ import { date, number } from "../../lib";
 import { niceTicks } from "../../utils/workoutStats";
 
 export const CHART_METRICS = Object.freeze({
-  estimated1RM: { label: "Geschätztes 1RM", tab: "1RM", description: "Bestes Epley-1RM je Einheit" },
-  workingWeight: { label: "Arbeitsgewicht", tab: "Arbeitsgewicht", description: "Schwerster Arbeitssatz je Einheit" },
+  estimated1RM: { label: "Geschätztes 1RM", tab: "1RM", description: "Bestes Epley-1RM je Training" },
+  workingWeight: { label: "Arbeitsgewicht", tab: "Arbeitsgewicht", description: "Schwerster Arbeitssatz je Training" },
   volume: { label: "Volumen pro Session", tab: "Volumen", description: "Gewicht × Wiederholungen aller Arbeitssätze" },
 });
 
@@ -125,7 +125,7 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
       <div className="progress-chart-readout">
         <strong>{number(latest[metric])}<small> kg</small></strong>
         <div>
-          <span>Letzte Einheit · {date(latest.date, { year: "numeric" })}</span>
+          <span>Letztes Training · {date(latest.date, { year: "numeric" })}</span>
           {delta !== null && (
             <span className={delta > 0 ? "is-up" : delta < 0 ? "is-down" : ""}>
               {delta > 0 ? "+" : delta < 0 ? "−" : "±"}{number(Math.abs(delta), 1)} kg seit {date(first.date)}
@@ -141,7 +141,7 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
         onKeyDown={handleKey}
         onFocus={() => setActive((current) => current ?? (geometry ? geometry.points.length - 1 : null))}
         onBlur={() => setActive(null)}
-        aria-label={`${config.label} für ${exerciseName}, ${sessions.length} Einheiten. Mit den Pfeiltasten durch die Datenpunkte wechseln.`}
+        aria-label={`${config.label} für ${exerciseName}, ${sessions.length} Trainings. Mit den Pfeiltasten durch die Datenpunkte wechseln.`}
         aria-describedby={`${gradientId}-live`}
       >
         {geometry && (
@@ -195,7 +195,7 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
       <p className="sr-only" id={`${gradientId}-live`} aria-live="polite">
         {activePoint ? `${date(activePoint.session.date, { year: "numeric" })}: ${kg(activePoint.value)}` : ""}
       </p>
-      {sessions.length === 1 && <p className="chart-note">Ab der zweiten Einheit entsteht hier deine Kurve.</p>}
+      {sessions.length === 1 && <p className="chart-note">Der Verlauf erscheint ab dem zweiten Training.</p>}
       <p className="chart-note">{config.description}. Aufwärmsätze und Fehlversuche sind ausgeschlossen.</p>
 
       {/* Tabellen ignorieren width: 1px – erst der Wrapper blendet sie ohne Seiten-Overflow aus. */}

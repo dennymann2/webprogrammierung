@@ -346,6 +346,19 @@ Rules:
 - Buttons: verb first, infinitive: "Training starten", "Satz loggen", "Pause überspringen", "Programm speichern".
 - Confirmations are past participles: "Satz gespeichert", "Programm aktiviert".
 
+How each kind of text works (based on the GOV.UK content design guidance, the Mailchimp content style guide and Nielsen Norman Group on UI copy, checked 2026-12-11):
+
+| Text | Rule | Before → after |
+| --- | --- | --- |
+| Page title | Names the screen or its content and makes sense on its own. Never a slogan, never two sentences. | "Du wirst stärker. Hier ist der Beweis." → "Statistik" |
+| Eyebrow above a page title | Not used. A label may only name the data directly below it inside a panel ("LETZTE 30 TAGE"). | "DIE BASIS DEINES TRAININGS" → removed |
+| Subtitle | One or two factual sentences: what is on this screen, or what you can do here. Most important information first. No adjectives that judge or hype. | "Wähle deinen Plan und sieh, wie er sich steigert." → "Das aktive Programm bestimmt das nächste Training." |
+| Empty state | Title names the state, body says when content appears or what to do, then one action. No jokes, no "Hier beginnt …". | "Hier beginnt deine Kurve." → "Noch keine Daten" |
+| Button | Verb first, 1–3 words, says what happens. No "OK", no bare "Löschen" in confirmations. | "Zum nächsten Training" → "Zu Heute" |
+| "du" / "dein" | "du" for direct instructions only. No possessive on headings or labels. | "Deine Programme" → "Programme" |
+
+Test for every line: would it still make sense to someone who sees the screen for the first time, and does it say something a number or label beside it doesn't already say? If not, delete it.
+
 Glossary (use exactly these words):
 
 | Term | Means | Don't use |

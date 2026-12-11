@@ -381,7 +381,7 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   restTimer.totalSec = Math.max(restTimer.remainingSec, restTimer.totalSec);
   return {
     ...base,
-    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Dein Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", knowledge: hydrateSessionKnowledge(session.knowledge), exercises },
+    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", knowledge: hydrateSessionKnowledge(session.knowledge), exercises },
     restTimer,
   };
 }

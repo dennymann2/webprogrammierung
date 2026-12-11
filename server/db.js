@@ -115,6 +115,16 @@ db.prepare("UPDATE programs SET name = ? WHERE name = ?").run(
   "Gainmaster Upper/Lower Split",
   "Liftin' Upper/Lower Split",
 );
+// Sachliche Beschreibungen statt Werbesätzen – nur, wenn der mitgelieferte Text noch unverändert ist.
+const updateDescription = db.prepare("UPDATE programs SET description = ? WHERE description = ?");
+updateDescription.run(
+  "Drei Trainings pro Woche im Wechsel von Workout A und B, fünf Grundübungen mit 5 × 5 und linearer Steigerung.",
+  "Drei Einheiten pro Woche. Fünf Grundübungen. Stärke, die bleibt.",
+);
+updateDescription.run(
+  "Vier Trainingstage, Ober- und Unterkörper im Wechsel, Double Progression im Wiederholungsbereich.",
+  "Vier Trainingstage mit Double Progression für ausgewogenen Muskelaufbau.",
+);
 // Databases created before Wger imports kept descriptions lack this column.
 if (
   !db
@@ -264,7 +274,7 @@ function seed() {
   const stronglifts = createProgram({
     name: "StrongLifts 5x5",
     description:
-      "Drei Einheiten pro Woche. Fünf Grundübungen. Stärke, die bleibt.",
+      "Drei Trainings pro Woche im Wechsel von Workout A und B, fünf Grundübungen mit 5 × 5 und linearer Steigerung.",
     routines: [
       {
         name: "Workout A · Squat & Bench",
@@ -286,7 +296,7 @@ function seed() {
   createProgram({
     name: "Gainmaster Upper/Lower Split",
     description:
-      "Vier Trainingstage mit Double Progression für ausgewogenen Muskelaufbau.",
+      "Vier Trainingstage, Ober- und Unterkörper im Wechsel, Double Progression im Wiederholungsbereich.",
     routines: [
       {
         name: "Upper A · Strength",

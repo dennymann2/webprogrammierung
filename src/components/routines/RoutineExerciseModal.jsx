@@ -254,7 +254,7 @@ function RoutineForm({ routine, program, catalog, refresh, notify, onClose }) {
       if (routine) await api(`/routines/${routine.id}`, { method: "PUT", body });
       else await api("/routines", { method: "POST", body: { ...body, program_id: program.id } });
       await refresh();
-      notify(routine ? "Trainingstag aktualisiert." : "Dein neuer Trainingstag wurde gespeichert.");
+      notify(routine ? "Trainingstag gespeichert." : "Trainingstag angelegt.");
       onClose();
     } catch (error) {
       feedback.setServer(error);

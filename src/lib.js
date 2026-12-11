@@ -48,7 +48,7 @@ export const progressionNames = {
 };
 // Rule labels deliberately use the compact notation of the training plans
 // ("+2.5 kg", "5x5") so they read the same as the plan templates.
-const plain = (value) => String(Number(value) || 0);
+const plain = (value) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(Number(value) || 0);
 export function progressionRule(config) {
   const sets = plain(config.target_sets);
   const min = plain(config.target_reps_min);
@@ -56,13 +56,13 @@ export function progressionRule(config) {
   const increment = plain(config.weight_increment);
   switch (config.progression_type) {
     case "linear":
-      return `Linear (+${increment} kg wenn ${sets}x${min} erreicht)`;
+      return `Linear: +${increment} kg nach ${sets} × ${min}`;
     case "double":
-      return `Double Progression (${min}–${max} Reps, dann +${increment} kg)`;
+      return `Double Progression: ${min}–${max} Wdh., dann +${increment} kg`;
     case "amrap":
-      return `AMRAP (${min}+ im letzten Satz)`;
+      return `AMRAP: ${min}+ Wdh. im letzten Satz`;
     default:
-      return "Konstant (Gewicht bleibt unverändert)";
+      return "Konstant: Gewicht bleibt";
   }
 }
 export const workoutVolume = (sets = []) =>

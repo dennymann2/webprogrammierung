@@ -25,9 +25,8 @@ export default function Exercises({ data, refresh, notify, onOpenWger }) {
   return (
     <>
       <PageTitle
-        eyebrow="DIE BASIS DEINES TRAININGS"
-        title="Jede Übung. Dein Werkzeug."
-        subtitle={`${data.exercises.length} Übungen in deiner persönlichen Bibliothek.`}
+        title="Übungen"
+        subtitle={`${data.exercises.length} Übungen im Katalog. Neue Übungen legst du hier an oder übernimmst sie aus der Wger-Suche.`}
       >
         <Button icon={Plus} onClick={() => setModal(true)}>
           Neue Übung
@@ -100,8 +99,8 @@ export default function Exercises({ data, refresh, notify, onOpenWger }) {
       </div>
       {!visible.length && (
         <Empty
-          title="Noch keine passende Übung."
-          text="Lege eine neue Übung an oder suche im Wger Explorer."
+          title="Keine Übung gefunden"
+          text="Leg eine neue Übung an oder such sie bei Wger."
         />
       )}
       {modal && (
@@ -155,7 +154,7 @@ function ExerciseForm({ catalog, refresh, notify, close }) {
         body: { ...form, bar_weight: Number(form.bar_weight) },
       });
       await refresh();
-      notify("Übung zu deiner Bibliothek hinzugefügt.");
+      notify("Übung angelegt.");
       close();
     } catch (err) {
       setError(err);

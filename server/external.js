@@ -442,7 +442,7 @@ export function generateRuleProgram(input) {
   }[goal];
   return {
     name: `${goalName} · ${focus} · ${daysPerWeek} Tage`,
-    description: `${daysPerWeek} Einheiten pro Woche für ${goal === "fullbody" ? "ausgewogenes Ganzkörpertraining" : goalName.toLowerCase()}. ${beginner ? "Reduziertes Einstiegsvolumen. " : ""}${equipment === "bodyweight" ? "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante." : "Konservative Startgewichte: vor dem ersten Training anpassen. " + (goal === "strength" ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression." : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.")} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
+    description: `${daysPerWeek} Trainings pro Woche für ${goal === "fullbody" ? "ausgewogenes Ganzkörpertraining" : goalName.toLowerCase()}. ${beginner ? "Reduziertes Einstiegsvolumen. " : ""}${equipment === "bodyweight" ? "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante." : "Konservative Startgewichte: vor dem ersten Training anpassen. " + (goal === "strength" ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression." : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.")} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
     routines,
   };
 }
@@ -987,7 +987,7 @@ externalRouter.post(
         message = "Mit OpenAI erstellt und serverseitig geprüft.";
       } catch {
         message =
-          "OpenAI ist gerade nicht verfügbar. Dein Programm wurde mit dem regelbasierten Generator erstellt.";
+          "OpenAI ist gerade nicht erreichbar. Das Programm stammt aus dem regelbasierten Generator.";
       }
     }
     specification ??= generateRuleProgram(input);

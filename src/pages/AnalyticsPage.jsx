@@ -42,14 +42,13 @@ export default function AnalyticsPage() {
   return (
     <div className="analytics-page">
       <PageTitle
-        eyebrow="DEIN FORTSCHRITT IN ZAHLEN"
-        title={<>Du wirst stärker.<span className="orange"> Hier ist der Beweis.</span></>}
-        subtitle="Geschätztes 1RM, Arbeitsgewicht und Volumen – berechnet aus jedem gespeicherten Satz."
+        title="Statistik"
+        subtitle="Geschätztes 1RM, Arbeitsgewicht und Volumen je Übung, berechnet aus allen gespeicherten Sätzen."
       />
 
       {!selected ? (
-        <Empty icon={ChartNoAxesCombined} title="Hier beginnt deine Kurve." text="Schließe dein erstes Training mit Gewicht ab. Danach erscheinen hier 1RM, Bestwerte und Verlauf.">
-          <Link className="button" to="/">Zum nächsten Training</Link>
+        <Empty icon={ChartNoAxesCombined} title="Noch keine Daten" text="Nach dem ersten Training mit Gewicht stehen hier 1RM, Bestwerte und Verlauf.">
+          <Link className="button" to="/">Zu Heute</Link>
         </Empty>
       ) : (
         <>
@@ -138,8 +137,8 @@ function RecentSessions({ exercise, sessions }) {
     <section className="panel recent-sessions" aria-labelledby="recent-sessions-title">
       <header className="analytics-panel-head">
         <div>
-          <span className="eyebrow">{(muscleNames[exercise.muscle_group] || exercise.muscle_group).toUpperCase()} · {sessions.length} EINHEITEN</span>
-          <h2 id="recent-sessions-title">Letzte Einheiten</h2>
+          <span className="eyebrow">{(muscleNames[exercise.muscle_group] || exercise.muscle_group).toUpperCase()} · {sessions.length} {sessions.length === 1 ? "TRAINING" : "TRAININGS"}</span>
+          <h2 id="recent-sessions-title">Letzte Trainings</h2>
         </div>
       </header>
       <ul>
