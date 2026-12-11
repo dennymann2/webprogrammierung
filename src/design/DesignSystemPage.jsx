@@ -155,15 +155,15 @@ export default function DesignSystemPage() {
     <div className="li-root ds" data-density="dense" ref={colorRef}>
       <nav className="ds-toc" aria-label="Design-System-Navigation">
         <a className="li-nav-item" href="/"><LiIcon icon={House} />Zur App</a>
-        <LiLabel>Liftin' Instrument</LiLabel>
+        <LiLabel>Gainmaster Instrument</LiLabel>
         {sections.map(([id, name]) => <a key={id} className="li-nav-item" href={`#${id}`}>{name}</a>)}
       </nav>
 
       <main className="ds-main">
         <div className="ds-intro">
           <LiLabel>Design System · v1 · 26.10.2026</LiLabel>
-          <h1 className="li-title-l">Liftin' Instrument</h1>
-          <p className="li-body">Liftin' sieht aus und verhält sich wie ein Trainingsinstrument: eine Sportuhr, ein Messgerät, Hardware aus dem Gym. Diese Seite rendert jeden Token und jede Komponente live aus <code className="ds-token">src/design/</code>. Regeln und Begründungen stehen in DESIGN.md.</p>
+          <h1 className="li-title-l">Gainmaster Instrument</h1>
+          <p className="li-body">Gainmaster sieht aus und verhält sich wie ein Trainingsinstrument: eine Sportuhr, ein Messgerät, Hardware aus dem Gym. Diese Seite rendert jeden Token und jede Komponente live aus <code className="ds-token">src/design/</code>. Regeln und Begründungen stehen in DESIGN.md.</p>
         </div>
 
         <Section id="prinzipien" title="Prinzipien">

@@ -117,7 +117,7 @@ function ProgressCard({ progress, plannedWeight }) {
   return (
     <article className="kpi-card">
       <span className="kpi-label"><Dumbbell size={15} aria-hidden="true" />Progressions-Status</span>
-      <strong className="kpi-value">{number(progress.workingWeight, 1)}<small> kg</small></strong>
+      <strong className="kpi-value">{number(progress.workingWeight)}<small> kg</small></strong>
       <span className={`kpi-trend is-${direction}`}>
         <TrendIcon size={14} aria-hidden="true" />
         {trendPercent == null

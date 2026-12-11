@@ -176,7 +176,7 @@ function ProgressionFields({ idPrefix, values, onChange, error }) {
         <p className="rule-preview" aria-live="polite"><span>Regel</span>{progressionRule(values)}</p>
       </fieldset>
       <div className="vfield-grid">
-        {input("current_weight", "Aktuelles Gewicht", { unit: "kg", hint: "0–500 kg, in 0.25-kg-Schritten" })}
+        {input("current_weight", "Aktuelles Gewicht", { unit: "kg", hint: "0–500 kg, in Schritten von 0,25 kg" })}
         {input("target_sets", "Arbeitssätze", { hint: "1–15", inputMode: "numeric" })}
         <ValidatedInput id={`${idPrefix}-target_reps_min`} label="Wiederholungen min." value={values.target_reps_min} error={error("target_reps_min")} invalid={!!(error("target_reps_min") || repsLinked)} onChange={(value) => onChange("target_reps_min", value)} hint="1–100" inputMode="numeric" />
         {input("target_reps_max", "Wiederholungen max.", { hint: values.progression_type === "double" ? "Größer als das Minimum" : "1–100", inputMode: "numeric" })}

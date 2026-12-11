@@ -9,3 +9,5 @@ dist/
 .DS_Store
 coverage/
 test-results/
+# Lokale Claude-Code-Dateien (Vorschau-Konfiguration, Worktrees)
+.claude/

@@ -81,8 +81,8 @@ export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onS
       <header className="api-tab-header">
         <div>
           <span className="api-badge"><Bot size={13} />Externe API · POST /api/ai/generate-routine</span>
-          <h1 id="ai-title">Liftin’ AI Workout Generator</h1>
-          <p>Beschreibe dein Wunschtraining. Liftin’ AI erstellt einen kompletten Plan mit Sätzen und Progressionsregeln, den du vor dem Speichern prüfst.</p>
+          <h1 id="ai-title">KI-Programmgenerator</h1>
+          <p>Beschreibe dein Wunschtraining. Gainmaster erstellt einen kompletten Plan mit Sätzen und Progressionsregeln, den du vor dem Speichern prüfst.</p>
         </div>
       </header>
       <div className="ai-layout">

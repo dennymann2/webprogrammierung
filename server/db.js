@@ -1,13 +1,24 @@
 import Database from "better-sqlite3";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { ROUTINE_DEFAULTS } from "./validators.js";
 import { epley } from "./progression.js";
+import { applyAnswer } from "./knowledge.js";
+import { KNOWLEDGE_CARDS } from "./knowledge-cards.js";
 
+// Bestehende Installationen behalten ihre Daten: Liegt noch eine liftin.db (Name vor
+// der Umbenennung in Gainmaster) und keine gainmaster.db, wird sie weiterverwendet.
+function defaultDatabasePath() {
+  const serverDirectory = dirname(fileURLToPath(import.meta.url));
+  const current = resolve(serverDirectory, "gainmaster.db");
+  const previous = resolve(serverDirectory, "liftin.db");
+  return !existsSync(current) && existsSync(previous) ? previous : current;
+}
 const databasePath =
+  process.env.GAINMASTER_DB_PATH ||
   process.env.LIFTIN_DB_PATH ||
-  resolve(dirname(fileURLToPath(import.meta.url)), "liftin.db");
+  defaultDatabasePath();
 if (databasePath !== ":memory:")
   mkdirSync(dirname(resolve(databasePath)), { recursive: true });
 export const db = new Database(databasePath);
@@ -61,7 +72,49 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_workout_completed ON workout_logs(completed_at);
   CREATE INDEX IF NOT EXISTS idx_set_workout ON set_logs(workout_log_id);
   CREATE INDEX IF NOT EXISTS idx_set_exercise ON set_logs(exercise_id);
+
+  -- Pausenwissen: Lernkarten, Lernstand je Karte und jede einzelne Antwort.
+  CREATE TABLE IF NOT EXISTS knowledge_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE,
+    topic TEXT NOT NULL CHECK(topic IN ('progression','hypertrophy','strength','technique','recovery')),
+    exercise_id INTEGER REFERENCES exercises(id) ON DELETE SET NULL,
+    muscle_group TEXT CHECK(muscle_group IS NULL OR muscle_group IN ('Chest','Back','Legs','Shoulders','Arms','Core')),
+    trigger TEXT NOT NULL DEFAULT 'any' CHECK(trigger IN ('any','fail')),
+    question TEXT NOT NULL CHECK(length(question) BETWEEN 10 AND 200),
+    options_json TEXT NOT NULL CHECK(json_valid(options_json) AND json_array_length(options_json) BETWEEN 2 AND 4),
+    correct_index INTEGER NOT NULL CHECK(correct_index BETWEEN 0 AND 3),
+    explanation TEXT NOT NULL CHECK(length(explanation) BETWEEN 20 AND 600),
+    source_type TEXT NOT NULL CHECK(source_type IN ('meta_analysis','study','position_stand','textbook')),
+    source TEXT NOT NULL CHECK(length(source) BETWEEN 3 AND 160)
+  );
+  CREATE TABLE IF NOT EXISTS knowledge_progress (
+    card_id INTEGER PRIMARY KEY REFERENCES knowledge_cards(id) ON DELETE CASCADE,
+    box INTEGER NOT NULL CHECK(box BETWEEN 1 AND 5),
+    correct_count INTEGER NOT NULL DEFAULT 0 CHECK(correct_count >= 0),
+    wrong_count INTEGER NOT NULL DEFAULT 0 CHECK(wrong_count >= 0),
+    last_correct INTEGER NOT NULL CHECK(last_correct IN (0,1)),
+    last_answered_at TEXT NOT NULL, due_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS knowledge_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, card_id INTEGER NOT NULL REFERENCES knowledge_cards(id) ON DELETE CASCADE,
+    exercise_id INTEGER REFERENCES exercises(id) ON DELETE SET NULL,
+    context TEXT NOT NULL CHECK(context IN ('rest','rest_fail','library')),
+    workout_request_id TEXT, choice INTEGER NOT NULL CHECK(choice BETWEEN 0 AND 3),
+    is_correct INTEGER NOT NULL CHECK(is_correct IN (0,1)),
+    box_before INTEGER CHECK(box_before IS NULL OR box_before BETWEEN 1 AND 5),
+    box_after INTEGER NOT NULL CHECK(box_after BETWEEN 1 AND 5),
+    answered_at TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE, response_json TEXT
+  );
+  -- Eine Karte zählt pro Training nur einmal.
+  CREATE UNIQUE INDEX IF NOT EXISTS one_answer_per_card_per_training
+    ON knowledge_answers(workout_request_id, card_id) WHERE workout_request_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_answers_answered ON knowledge_answers(answered_at);
 `);
+// Umbenennung Liftin' → Gainmaster: den mitgelieferten Programmnamen in bestehenden Datenbanken nachziehen.
+db.prepare("UPDATE programs SET name = ? WHERE name = ?").run(
+  "Gainmaster Upper/Lower Split",
+  "Liftin' Upper/Lower Split",
+);
 // Databases created before Wger imports kept descriptions lack this column.
 if (
   !db
@@ -231,7 +284,7 @@ function seed() {
     stronglifts.id,
   );
   createProgram({
-    name: "Liftin' Upper/Lower Split",
+    name: "Gainmaster Upper/Lower Split",
     description:
       "Vier Trainingstage mit Double Progression für ausgewogenen Muskelaufbau.",
     routines: [
@@ -365,7 +418,79 @@ function seed() {
   });
 }
 
-if (db.prepare("SELECT COUNT(*) AS count FROM programs").get().count === 0)
-  db.transaction(seed)();
+/**
+ * Mitgelieferte Karten bei jedem Start abgleichen (nach slug): Neue Karten kommen
+ * auch in bestehende Datenbanken, Korrekturen am Text werden übernommen, der
+ * Lernstand bleibt erhalten, weil er an der Karten-ID hängt.
+ */
+function syncKnowledgeCards() {
+  const exerciseId = db.prepare("SELECT id FROM exercises WHERE name = ?");
+  const upsert = db.prepare(`INSERT INTO knowledge_cards
+    (slug, topic, exercise_id, muscle_group, trigger, question, options_json, correct_index, explanation, source_type, source)
+    VALUES (@slug, @topic, @exercise_id, @muscle_group, @trigger, @question, @options_json, @correct_index, @explanation, @source_type, @source)
+    ON CONFLICT(slug) DO UPDATE SET topic = excluded.topic, exercise_id = excluded.exercise_id,
+      muscle_group = excluded.muscle_group, trigger = excluded.trigger, question = excluded.question,
+      options_json = excluded.options_json, correct_index = excluded.correct_index,
+      explanation = excluded.explanation, source_type = excluded.source_type, source = excluded.source`);
+  for (const card of KNOWLEDGE_CARDS)
+    upsert.run({
+      slug: card.slug,
+      topic: card.topic,
+      exercise_id: card.exercise ? (exerciseId.get(card.exercise)?.id ?? null) : null,
+      muscle_group: card.muscle_group,
+      trigger: card.trigger,
+      question: card.question,
+      options_json: JSON.stringify(card.options),
+      correct_index: card.correct_index,
+      explanation: card.explanation,
+      source_type: card.source_type,
+      source: card.source,
+    });
+}
+
+/**
+ * Demo-Lernstand für eine frische Datenbank: An den acht mitgelieferten
+ * Trainingstagen wurden je drei Karten beantwortet. Die Antworten laufen durch
+ * dieselbe Leitner-Funktion wie echte, damit Startseite und Statistik sofort
+ * einen realistischen Wissensstand zeigen.
+ */
+function seedKnowledgeAnswers() {
+  const cards = db.prepare("SELECT id, correct_index, options_json FROM knowledge_cards ORDER BY id").all();
+  const trainings = db.prepare("SELECT request_id, completed_at FROM workout_logs ORDER BY completed_at").all();
+  const progress = new Map();
+  const insertAnswer = db.prepare(`INSERT INTO knowledge_answers
+    (card_id, exercise_id, context, workout_request_id, choice, is_correct, box_before, box_after, answered_at, request_id)
+    VALUES (?, NULL, 'rest', ?, ?, ?, ?, ?, ?, ?)`);
+  // Fest vorgegebenes Muster statt Zufall: reproduzierbar, rund 80 % richtig.
+  const wrong = new Set([2, 7, 11, 16, 21]);
+  let answerIndex = 0;
+  trainings.forEach((training, day) => {
+    for (let slot = 0; slot < 3; slot += 1) {
+      // Karten 0–5 kommen an mehreren Tagen dran und steigen dadurch in höhere Stufen.
+      const card = cards[(day * 3 + slot) % 6 + (day >= 4 ? slot * 6 : 0)];
+      if (!card) continue;
+      const correct = !wrong.has(answerIndex);
+      const options = JSON.parse(card.options_json);
+      const choice = correct ? card.correct_index : (card.correct_index + 1) % options.length;
+      const before = progress.get(card.id) ?? null;
+      const after = applyAnswer(before, correct, training.completed_at);
+      progress.set(card.id, after);
+      insertAnswer.run(card.id, training.request_id, choice, correct ? 1 : 0, before?.box ?? null, after.box, training.completed_at, `seed-answer-${answerIndex + 1}`);
+      answerIndex += 1;
+    }
+  });
+  const saveProgress = db.prepare(`INSERT INTO knowledge_progress
+    (card_id, box, correct_count, wrong_count, last_correct, last_answered_at, due_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  for (const [cardId, value] of progress)
+    saveProgress.run(cardId, value.box, value.correct_count, value.wrong_count, value.last_correct, value.last_answered_at, value.due_at);
+}
+
+const freshDatabase = db.prepare("SELECT COUNT(*) AS count FROM programs").get().count === 0;
+db.transaction(() => {
+  if (freshDatabase) seed();
+  syncKnowledgeCards();
+  if (freshDatabase) seedKnowledgeAnswers();
+})();
 
 export default db;

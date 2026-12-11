@@ -1,4 +1,5 @@
-export const number = (n, digits = 1) =>
+// Zwei Nachkommastellen: Gewichte gibt es in 0,25-kg-Schritten (101,25 kg nicht als „101,3“).
+export const number = (n, digits = 2) =>
   new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits }).format(
     Number(n) || 0,
   );
@@ -17,6 +18,20 @@ export const muscleNames = {
   Shoulders: "Schultern",
   Arms: "Arme",
   Core: "Bauch",
+};
+// Pausenwissen: Themen und Quellenarten, wie sie in Karten und Statistik erscheinen.
+export const knowledgeTopicNames = {
+  progression: "Progression",
+  hypertrophy: "Muskelaufbau",
+  strength: "Kraft",
+  technique: "Technik",
+  recovery: "Regeneration",
+};
+export const sourceTypeNames = {
+  meta_analysis: "Metaanalyse",
+  study: "Studie",
+  position_stand: "Positionspapier",
+  textbook: "Fachbuch",
 };
 export const equipmentNames = {
   barbell: "Langhantel",
@@ -86,6 +101,7 @@ export async function api(path, options = {}) {
     );
     error.errors = data.errors || { general: error.message };
     error.status = res.status;
+    error.data = data;
     throw error;
   }
   return data;

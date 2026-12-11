@@ -1,7 +1,8 @@
 // Client-side mirror of server/validators.js. It runs on every keystroke and
 // before submitting; the server still validates everything again.
 
-export const WEIGHT_STEP_MESSAGE = "Gewicht muss in 0.25-kg-Schritten angegeben werden";
+export const WEIGHT_STEP_MESSAGE = "Das Gewicht muss in Schritten von 0,25 kg angegeben werden.";
+export const INCREMENT_STEP_MESSAGE = "Die Steigerung muss in Schritten von 0,25 kg angegeben werden.";
 export const DOUBLE_RANGE_MESSAGE =
   "Bei Double Progression muss die maximale Wiederholungszahl größer als das Minimum sein (z.B. 8 bis 12).";
 
@@ -28,6 +29,7 @@ export function parseNumber(value) {
   return Number(text);
 }
 
+const formatBound = (value) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);
 const isQuarter = (value) => Math.abs(value * 4 - Math.round(value * 4)) < 1e-8;
 
 function range(value, min, max, { integer = false, label, unit = "" }) {
@@ -36,7 +38,7 @@ function range(value, min, max, { integer = false, label, unit = "" }) {
   if (String(value ?? "").trim() === "") return `${label} ist ein Pflichtfeld.`;
   if (Number.isNaN(parsed)) return `${label} muss eine Zahl sein.`;
   if (integer && !Number.isInteger(parsed)) return `${label} muss eine ganze Zahl sein.`;
-  if (parsed < min || parsed > max) return `${label} muss zwischen ${min} und ${max}${suffix} liegen.`;
+  if (parsed < min || parsed > max) return `${label} muss zwischen ${formatBound(min)} und ${formatBound(max)}${suffix} liegen.`;
   return null;
 }
 
@@ -71,7 +73,7 @@ export function validateProgression(values) {
     errors.progression_type = "Bitte eine Progressionsregel auswählen.";
   set("weight_increment", range(values.weight_increment, 0.5, 25, { label: "Steigerung", unit: "kg" }));
   if (!errors.weight_increment && !isQuarter(parseNumber(values.weight_increment)))
-    errors.weight_increment = "Steigerung muss in 0.25-kg-Schritten angegeben werden";
+    errors.weight_increment = INCREMENT_STEP_MESSAGE;
   set("rest_success_sec", range(values.rest_success_sec, 10, 600, { integer: true, label: "Pause", unit: "Sekunden" }));
   if (values.rest_fail_sec !== undefined)
     set("rest_fail_sec", range(values.rest_fail_sec, 0, 1800, { integer: true, label: "Pause nach Fehlversuch", unit: "Sekunden" }));

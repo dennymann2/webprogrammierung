@@ -23,7 +23,8 @@ const navigation = [
 ];
 
 function Wordmark() {
-  return <Link to="/" className="li-wordmark" aria-label="Liftin’ – Heute">liftin<span>’</span></Link>;
+  // „gain“ kräftig, „master“ leichter: Training und Wissen. Das Amber-Quadrat ist das einzige Signal im Logo.
+  return <Link to="/" className="li-wordmark" aria-label="Gainmaster – Heute">gain<span className="li-wordmark__master">master</span><i className="li-wordmark__mark" aria-hidden="true" /></Link>;
 }
 
 export default function App() {
@@ -36,7 +37,7 @@ export default function App() {
   const liveVisible = !!activeSession && ["/", "/routines", "/history", "/analytics"].includes(location.pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${current?.name || (location.pathname === "/system" ? "Design System" : "Liftin’")} · Liftin’`;
+    document.title = `${current?.name || (location.pathname === "/system" ? "Design System" : "Gainmaster")} · Gainmaster`;
   }, [location.pathname, current?.name]);
   useEffect(() => {
     if (!toast) return;
@@ -99,7 +100,7 @@ export default function App() {
             <Route path="*" element={
               <div className="li-root li-empty">
                 <h1 className="li-title-l">Seite nicht gefunden</h1>
-                <p className="li-body-s">Diese Adresse gibt es in Liftin’ nicht.</p>
+                <p className="li-body-s">Diese Adresse gibt es in Gainmaster nicht.</p>
                 <Link className="li-button" to="/">Zu Heute</Link>
               </div>
             } />

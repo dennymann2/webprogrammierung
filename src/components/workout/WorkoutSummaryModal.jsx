@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { LiButton, LiDialog, LiReadout, LiTag } from "../../design/primitives";
+import { LiAlert, LiButton, LiDialog, LiReadout, LiTag } from "../../design/primitives";
 import { number } from "../../lib";
 import { formatKg } from "../../utils/workoutMath";
 import "./workout-dialogs.css";
@@ -24,14 +24,20 @@ export default function WorkoutSummaryModal({ summary, onClose }) {
   const prs = summary.newPRs ?? [];
   const changes = summary.progressionChanges ?? [];
   const minutes = Math.max(0, Math.round((Number(workout.duration_sec) || 0) / 60));
+  const knowledge = summary.knowledgeAnswers ?? [];
 
   return (
     <LiDialog title={`Training gespeichert · ${workout.routine_name}`} onClose={onClose} wide>
+      {summary.notice && <LiAlert label="Hinweis">{summary.notice}</LiAlert>}
       <div className="li-summary__metrics">
         <LiReadout label="Volumen" value={formatKg(workout.total_volume, 0)} unit="kg" size="xl" />
         <LiReadout label="Sätze geschafft" value={`${achieved}/${working.length}`} size="m" />
         <LiReadout label="Dauer" value={minutes} unit="min" size="m" />
       </div>
+
+      {knowledge.length > 0 && (
+        <p className="li-body-s">Pausenwissen: {knowledge.length} {knowledge.length === 1 ? "Karte" : "Karten"} beantwortet, {knowledge.filter((answer) => answer.correct).length} richtig.</p>
+      )}
 
       {prs.length > 0 && (
         <section aria-labelledby="summary-prs" className="li-field">

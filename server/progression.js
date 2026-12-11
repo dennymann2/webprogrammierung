@@ -2,6 +2,9 @@
 export const epley = (weight, reps) =>
   reps > 0 ? weight * (1 + reps / 30) : 0;
 
+const formatStep = (kg) =>
+  new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(kg);
+
 /**
  * Lineare Übungen mit identischem Schema (Sätze × Wiederholungen) teilen sich
  * innerhalb eines Programms ein Arbeitsgewicht (z. B. Squat in StrongLifts
@@ -23,9 +26,10 @@ export const sharesProgression = (a, b) =>
  * Reihenfolge der Prüfungen:
  *   1. „Keine“ Progression → Gewicht bleibt.
  *   2. Minimum in einem Arbeitssatz verfehlt → Fehlversuch zählen, ab dem
- *      Schwellwert Deload um deload_percent.
- *   3. Double Progression: Erst wenn alle Sätze das Maximum erreichen, steigt das Gewicht.
- *   4. Sonst Steigerung um weight_increment (AMRAP-Bonus: doppelt).
+ *      Schwellwert Deload um deload_percent (nie unter das Stangengewicht).
+ *   3. Leichter als das Arbeitsgewicht trainiert → Gewicht bleibt.
+ *   4. Double Progression: Erst wenn alle Sätze das Maximum erreichen, steigt das Gewicht.
+ *   5. Sonst Steigerung um weight_increment (AMRAP-Bonus: doppelt).
  * Die Funktion ist rein; geschrieben wird erst in der Transaktion in index.js.
  */
 export function evaluateProgression(config, loggedSets) {
@@ -53,22 +57,29 @@ export function evaluateProgression(config, loggedSets) {
   if (!minimumReached) {
     const failureStreak = config.failure_streak + 1;
     if (failureStreak >= config.deload_threshold) {
-      // Auf 2,5 kg runden (kleinster Scheibensprung). Bei sehr leichten Kurzhanteln
-      // darf das Runden aus einem Deload keine Erhöhung machen – daher Math.min.
-      const newWeight = Math.min(
-        oldWeight,
-        Math.max(
+      // Auf 2,5 kg runden (kleinster Scheibensprung). Bei leichten Gewichten
+      // (7,5-kg-Kurzhantel − 10 % → wieder 7,5) bliebe sonst alles gleich: dann
+      // mindestens einen Schritt zurück. Langhanteln nie unter das Stangengewicht.
+      const step = Math.min(2.5, config.weight_increment);
+      const floor = config.equipment === "barbell" ? Number(config.bar_weight) || 0 : 0;
+      let target =
+        Math.round((oldWeight * (1 - config.deload_percent / 100)) / 2.5) * 2.5;
+      const rounded = target < oldWeight;
+      if (!rounded) target = oldWeight - step;
+      const newWeight = Math.max(floor, Math.round(target * 4) / 4);
+      if (newWeight >= oldWeight)
+        return maintain(
+          "Deload nicht möglich: Das Mindestgewicht ist bereits erreicht.",
           0,
-          Math.round((oldWeight * (1 - config.deload_percent / 100)) / 2.5) *
-            2.5,
-        ),
-      );
+        );
       return {
         oldWeight,
         newWeight,
         failureStreak: 0,
         action: "deload",
-        reason: `-${config.deload_percent} % Auto-Deload nach ${failureStreak} Fehlversuchen`,
+        reason: rounded && newWeight === target
+          ? `-${config.deload_percent} % Auto-Deload nach ${failureStreak} Fehlversuchen`
+          : `Auto-Deload nach ${failureStreak} Fehlversuchen: −${formatStep(oldWeight - newWeight)} kg`,
       };
     }
     return maintain(
@@ -76,6 +87,12 @@ export function evaluateProgression(config, loggedSets) {
       failureStreak,
     );
   }
+  // Wer das Ziel nur mit weniger Gewicht geschafft hat, hat die Vorgabe noch
+  // nicht bestätigt. Kein Fehlversuch – aber auch keine Steigerung.
+  if (sets.some((set) => set.weight < oldWeight - 1e-9))
+    return maintain(
+      "Leichter als das Arbeitsgewicht trainiert. Das Gewicht bleibt.",
+    );
   if (
     config.progression_type === "double" &&
     !sets.every((set) => set.completed_reps >= config.target_reps_max)
@@ -84,6 +101,8 @@ export function evaluateProgression(config, loggedSets) {
       `Arbeite dich in allen Sätzen auf ${config.target_reps_max} Wiederholungen vor.`,
       0,
     );
+  // Laut Vorgabe zählt nur ein AMRAP als letzter Arbeitssatz. Der Client fügt
+  // zusätzliche Sätze deshalb vor dem AMRAP-Satz ein (ADD_SET im Reducer).
   const last = sets.at(-1);
   const amrapBonus =
     config.progression_type === "amrap" &&

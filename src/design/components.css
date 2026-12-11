@@ -1,5 +1,5 @@
 /*
-  Liftin' Instrument — text styles and component classes.
+  Gainmaster Instrument — text styles and component classes.
   Reads only semantic and component tokens from tokens.css. No raw hex, px sizes only via tokens.
   Naming: .li-{component}, .li-{component}__{part}, .li-{component}--{variant}, state via [aria-*] / [data-state].
 */
@@ -19,6 +19,11 @@
 .li-root :where(h1, h2, h3, h4, p, button, input, select, textarea) {
   font-family: inherit;
   letter-spacing: normal;
+}
+/* Legacy styles.css dims every disabled button to 45 %. System components style
+   their own disabled state (and answered knowledge cards must stay readable). */
+.li-root :where(button:disabled) {
+  opacity: 1;
 }
 .li-root :focus-visible {
   outline: none;

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Check, Flag, Play, Trash2 } from "lucide-react";
 import ElapsedTime from "../components/ElapsedTime";
+import RestKnowledgeCard from "../components/knowledge/RestKnowledgeCard";
 import ExerciseWorkoutCard, { isBarbellExercise, workingWeightOf } from "../components/workout/ExerciseWorkoutCard";
 import GymCalculatorModal from "../components/workout/GymCalculatorModal";
 import RestTimerBanner from "../components/workout/RestTimerBanner";
@@ -157,6 +158,8 @@ export default function ActiveWorkoutPage() {
               </div>
             </LiPanel>
           )}
+
+          <RestKnowledgeCard />
 
           <section className="li-training__summary" aria-label="Bisher">
             <LiReadout label="Volumen" value={number(volume, 0)} unit="kg" size="m" />
