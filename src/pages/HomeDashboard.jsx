@@ -242,7 +242,7 @@ function OneTapDemo() {
         <p className="li-body-s" aria-live="polite">{status}</p>
         <LiButton variant="ghost" icon={RotateCcw} aria-label="Testsatz zurücksetzen" onClick={reset} />
       </div>
-      <p className="li-body-s li-home__hint">Demo · Dein Trainingslog bleibt unverändert.</p>
+      <p className="li-body-s li-home__hint">Demo · Es wird nichts gespeichert.</p>
     </div>
   );
 }
@@ -291,7 +291,7 @@ function KnowledgeDemo() {
       </div>
       {answered && <p className="li-body-s" aria-live="polite"><span className="li-label" data-state={choice === demoCard.correct ? "hit" : "miss"}>{choice === demoCard.correct ? "Richtig" : "Falsch"}</span> {demoCard.explanation}</p>}
       <div className="li-home__demo-foot">
-        <p className="li-body-s li-home__hint">Demo · Dein Wissensstand bleibt unverändert.</p>
+        <p className="li-body-s li-home__hint">Demo · Es wird nichts gespeichert.</p>
         {answered && <LiButton variant="ghost" icon={RotateCcw} onClick={() => setChoice(null)}>Nochmal</LiButton>}
       </div>
     </div>

@@ -34,8 +34,8 @@ export default function Programs({ data, refresh, notify, startWorkout, activeWo
 
   return (
     <>
-      <PageTitle eyebrow="PLANEN & WEITERKOMMEN" title="Deine Programme" subtitle="Wähle deinen Plan, starte jeden Trainingstag direkt und sieh bei jeder Übung, wie sie sich steigert.">
-        <Button className="secondary" icon={Sparkles} onClick={onOpenGenerator}>Mit AI generieren</Button>
+      <PageTitle title="Programme" subtitle="Das aktive Programm bestimmt das nächste Training. Jeder Trainingstag lässt sich hier direkt starten oder bearbeiten.">
+        <Button className="secondary" icon={Sparkles} onClick={onOpenGenerator}>Mit KI generieren</Button>
       </PageTitle>
       <ErrorBox error={error} />
       {locked && <p className="locked-note small"><Zap size={14} />Training „{activeWorkout.routineName}“ läuft. Programme und Routinen sind bis zum Abschluss schreibgeschützt.</p>}

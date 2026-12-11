@@ -8,10 +8,10 @@ import AiRoutineGenerator from "../components/routines/AiRoutineGenerator";
 import "../routines.css";
 
 const TABS = [
-  { id: "programs", label: "Programme & Routinen", short: "Programme", icon: ListChecks },
-  { id: "exercises", label: "Übungsbibliothek", short: "Bibliothek", icon: Library },
-  { id: "wger", label: "Wger Explorer", short: "Wger", icon: Globe2, external: true },
-  { id: "ai", label: "AI Generator", short: "AI", icon: Bot, external: true },
+  { id: "programs", label: "Programme", short: "Programme", icon: ListChecks },
+  { id: "exercises", label: "Übungen", short: "Übungen", icon: Library },
+  { id: "wger", label: "Wger-Suche", short: "Wger", icon: Globe2, external: true },
+  { id: "ai", label: "KI-Generator", short: "KI", icon: Bot, external: true },
 ];
 
 export default function RoutinesPage(props) {
@@ -29,7 +29,7 @@ export default function RoutinesPage(props) {
 
   return (
     <>
-      <nav className="routine-section-tabs" role="tablist" aria-label="Routinen, Übungen und externe Dienste">
+      <nav className="routine-section-tabs" role="tablist" aria-label="Programme, Übungen und externe Dienste">
         {TABS.map((item) => (
           <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => select(item.id)} className={item.external ? "is-external" : ""}>
             <item.icon size={17} />

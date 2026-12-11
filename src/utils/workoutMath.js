@@ -141,7 +141,7 @@ export function progressionRuleLabel(exercise) {
     ? `${exercise.target_reps_min}` : `${exercise.target_reps_min}–${exercise.target_reps_max}`;
   switch (exercise.progression_type) {
     case "linear": return `Linear +${formatKg(increment)} kg`;
-    case "double": return `Double ${reps} Reps`;
+    case "double": return `Double ${reps} Wdh.`;
     case "amrap": return `AMRAP +${formatKg(increment)} kg`;
     default: return "Konstant";
   }

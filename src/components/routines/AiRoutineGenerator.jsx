@@ -20,7 +20,7 @@ const EXAMPLES = [
   "Anfänger, kurze Einheiten, vor allem Beine und Po",
   "Oberkörper-Fokus für mehr Kraft im Bankdrücken",
 ];
-const STEPS = ["Ziel und Trainingstage werden ausgewertet …", "Übungen werden nach Equipment gewählt …", "Sätze und Progressionsregeln werden festgelegt …"];
+const STEPS = ["Ziel und Trainingstage werden ausgewertet …", "Übungen werden nach Ausrüstung gewählt …", "Sätze und Progressionsregeln werden festgelegt …"];
 
 export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onSaved }) {
   const [form, setForm] = useState({ goal: "muscle", daysPerWeek: 3, equipment: "all", prompt: "" });
@@ -81,8 +81,8 @@ export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onS
       <header className="api-tab-header">
         <div>
           <span className="api-badge"><Bot size={13} />Externe API · POST /api/ai/generate-routine</span>
-          <h1 id="ai-title">KI-Programmgenerator</h1>
-          <p>Beschreibe dein Wunschtraining. Gainmaster erstellt einen kompletten Plan mit Sätzen und Progressionsregeln, den du vor dem Speichern prüfst.</p>
+          <h1 id="ai-title">Programm generieren</h1>
+          <p>Aus Ziel, Trainingstagen, Ausrüstung und einer kurzen Beschreibung entsteht ein Programm mit Sätzen und Progressionsregeln. Gespeichert wird erst nach deiner Bestätigung.</p>
         </div>
       </header>
       <div className="ai-layout">
@@ -106,13 +106,13 @@ export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onS
             </div>
           </fieldset>
           <fieldset>
-            <legend>Verfügbares Equipment</legend>
+            <legend>Ausrüstung</legend>
             <div className="suggestion-chips">
               {EQUIPMENT.map((item) => <button type="button" key={item.value} aria-pressed={form.equipment === item.value} className={form.equipment === item.value ? "selected" : ""} onClick={() => update("equipment", item.value)}>{item.label}</button>)}
             </div>
           </fieldset>
           <div className="vfield">
-            <label htmlFor="ai-prompt">Dein Wunsch</label>
+            <label htmlFor="ai-prompt">Beschreibung</label>
             <textarea id="ai-prompt" rows={4} maxLength={1200} value={form.prompt} placeholder="z. B. 3 Tage Push Pull Legs mit Fokus auf Bankdrücken und Schultern" onChange={(event) => { setTouched(true); update("prompt", event.target.value); }} aria-invalid={touched && promptError ? "true" : "false"} aria-describedby="ai-prompt-help" className={touched && promptError ? "border-red-500" : ""} />
             <small id="ai-prompt-help" className={touched && promptError ? "vfield-error" : "vfield-hint"}>{touched && promptError ? promptError : `${promptLength}/1200 Zeichen`}</small>
           </div>
@@ -170,8 +170,8 @@ export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onS
           ) : (
             <div className="ai-empty panel">
               <Bot size={30} />
-              <h3>Dein Plan erscheint hier.</h3>
-              <p>Wähle Ziel, Tage und Equipment und beschreibe deinen Wunsch. Nichts wird gespeichert, bevor du den Plan bestätigst.</p>
+              <h3>Noch keine Vorschau</h3>
+              <p>Ziel, Tage und Ausrüstung wählen und das Training beschreiben. Die Vorschau erscheint hier; gespeichert wird erst nach der Bestätigung.</p>
             </div>
           )}
         </div>

@@ -79,10 +79,10 @@ test("payloads contain numbers and rule labels describe the progression", () => 
     weight_increment: 2.5,
     rest_success_sec: 90,
   });
-  assert.equal(progressionRule({ ...progressionPayload(valid) }), "Linear (+2.5 kg wenn 5x5 erreicht)");
+  assert.equal(progressionRule({ ...progressionPayload(valid) }), "Linear: +2,5 kg nach 5 × 5");
   assert.equal(
     progressionRule({ progression_type: "double", target_reps_min: 8, target_reps_max: 12, weight_increment: 2.5 }),
-    "Double Progression (8–12 Reps, dann +2.5 kg)",
+    "Double Progression: 8–12 Wdh., dann +2,5 kg",
   );
-  assert.equal(progressionRule({ progression_type: "amrap", target_reps_min: 5 }), "AMRAP (5+ im letzten Satz)");
+  assert.equal(progressionRule({ progression_type: "amrap", target_reps_min: 5 }), "AMRAP: 5+ Wdh. im letzten Satz");
 });

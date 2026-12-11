@@ -325,7 +325,7 @@ export default function DesignSystemPage() {
           </div>
         </Section>
 
-        <Section id="muster" title="Muster" intro="Satz loggen in der Glance-Dichte. Probier es aus: Werte anpassen, dann loggen.">
+        <Section id="muster" title="Muster" intro="Satz loggen in der Glance-Dichte. Werte anpassen, dann loggen.">
           <div className="ds-split">
             <div data-density="glance">
               <LiPanel signal label={`Squat · Satz ${Math.min(doneSets + 1, sets.length)} von ${sets.length}`}>

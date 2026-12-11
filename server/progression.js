@@ -125,6 +125,6 @@ export function evaluateProgression(config, loggedSets) {
       ? `AMRAP-Bonus: mindestens ${config.target_reps_min + 3} Wiederholungen im letzten Satz.`
       : config.progression_type === "double"
         ? `Alle Sätze mit ${config.target_reps_max}+ Wiederholungen. Nächstes Mal bei ${config.target_reps_min} starten.`
-        : `Alle ${config.target_sets}x${config.target_reps_min} Sätze erreicht!`,
+        : `Alle ${config.target_sets} × ${config.target_reps_min} Sätze geschafft.`,
   };
 }

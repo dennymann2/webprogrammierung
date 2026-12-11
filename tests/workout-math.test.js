@@ -41,7 +41,7 @@ test("warm-ups never repeat the bar or reach the working weight", () => {
 
 test("progression badge and countdown formatting", () => {
   assert.equal(progressionRuleLabel({ progression_type: "linear", weight_increment: 2.5, target_reps_min: 5, target_reps_max: 5 }), "Linear +2,5 kg");
-  assert.equal(progressionRuleLabel({ progression_type: "double", weight_increment: 2.5, target_reps_min: 8, target_reps_max: 12 }), "Double 8–12 Reps");
+  assert.equal(progressionRuleLabel({ progression_type: "double", weight_increment: 2.5, target_reps_min: 8, target_reps_max: 12 }), "Double 8–12 Wdh.");
   assert.equal(formatCountdown(84), "01:24");
   assert.equal(formatCountdown(-3), "00:00");
 });

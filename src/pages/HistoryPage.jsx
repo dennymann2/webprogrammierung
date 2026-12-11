@@ -62,9 +62,8 @@ export default function HistoryPage() {
   return (
     <div className="history-page">
       <PageTitle
-        eyebrow="DEIN TRAININGSTAGEBUCH"
-        title={<>Jedes Training.<span className="orange"> Ein Schritt weiter.</span></>}
-        subtitle="Wähle einen Tag im Kalender oder sieh dir alle Einheiten mit ihren besten Sätzen und Rekorden an."
+        title="Verlauf"
+        subtitle="Alle gespeicherten Trainings mit Sätzen und Rekorden. Ein Tag im Kalender filtert die Liste."
       />
       <div className="history-grid">
         <aside className="history-aside">
@@ -82,7 +81,7 @@ export default function HistoryPage() {
         <section className="history-list" aria-labelledby="history-list-title">
           <header className="history-list-head">
             <div>
-              <h2 id="history-list-title">{selectedDay ? longDay(selectedDay) : "Alle Einheiten"}</h2>
+              <h2 id="history-list-title">{selectedDay ? longDay(selectedDay) : "Alle Trainings"}</h2>
               <span>{visible.length} {visible.length === 1 ? "Training" : "Trainings"}</span>
             </div>
             {selectedDay && (
@@ -95,8 +94,8 @@ export default function HistoryPage() {
           {visible.length === 0 ? (
             <Empty
               icon={CalendarDays}
-              title={selectedDay ? "An diesem Tag war Erholung angesagt." : "Noch keine Einheiten gespeichert."}
-              text={selectedDay ? "Wähle einen markierten Tag oder lass dir alle Einheiten anzeigen." : "Nach deinem ersten abgeschlossenen Training erscheint es hier mit allen Sätzen."}
+              title={selectedDay ? "Kein Training an diesem Tag" : "Noch keine Trainings"}
+              text={selectedDay ? "Wähle einen markierten Tag oder zeig alle Trainings an." : "Nach dem ersten abgeschlossenen Training erscheint es hier mit allen Sätzen."}
             >
               {selectedDay
                 ? <button type="button" className="button secondary" onClick={() => selectDay(null)}>Alle anzeigen</button>

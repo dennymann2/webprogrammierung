@@ -94,8 +94,8 @@ export default function WgerExplorer({ data, refresh, notify }) {
       <header className="api-tab-header">
         <div>
           <span className="api-badge"><Globe2 size={13} />Externe API · GET /api/external/wger</span>
-          <h1 id="wger-title">Wger Exercise Database Explorer</h1>
-          <p>Durchsuche live die öffentliche Wger Workout Manager REST-API und übernimm Übungen in deinen lokalen Katalog.</p>
+          <h1 id="wger-title">Wger-Suche</h1>
+          <p>Live-Suche in der öffentlichen Übungsdatenbank wger.de. Treffer lassen sich in den eigenen Katalog übernehmen. Ohne Internet zeigt die Suche einen lokalen Katalog.</p>
         </div>
       </header>
       <div className="wger-search">
@@ -116,10 +116,10 @@ export default function WgerExplorer({ data, refresh, notify }) {
         </div>
       )}
       {!result && !pending && !error && (
-        <Empty icon={Globe2} title="Wonach suchst du?" text="Tippe mindestens zwei Buchstaben. Die Suche startet automatisch 300 ms nach deiner letzten Eingabe." />
+        <Empty icon={Globe2} title="Suchbegriff eingeben" text="Mindestens zwei Buchstaben. Die Suche startet automatisch." />
       )}
       {result && !exercises.length && !pending && (
-        <Empty icon={Search} title="Keine Treffer." text="Wger kennt vor allem englische Namen. Probiere squat, press oder row." />
+        <Empty icon={Search} title="Keine Treffer" text="Wger kennt vor allem englische Namen, zum Beispiel squat, press oder row." />
       )}
       <div className={`wger-results ${pending ? "is-pending" : ""}`} aria-busy={pending}>
         {exercises.map((exercise, index) => {
