@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently --kill-others -n API,WEB -c yellow,cyan \"node --watch server/index.js\" \"vite --host 127.0.0.1 --port 5173 --strictPort\"",
     "build": "vite build",
+    "check:build": "node scripts/check-build.js",
     "start": "node server/index.js",
     "test": "node --test tests/*.test.js"
   },

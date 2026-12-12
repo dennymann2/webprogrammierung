@@ -23,6 +23,7 @@ Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen 
 
 ```bash
 npm run build
+npm run check:build
 npm start
 ```
 
@@ -31,6 +32,8 @@ Der Produktionsstart liefert die gebaute SPA und die API gemeinsam unter **http:
 ```bash
 npm test
 ```
+
+`npm run check:build` vergleicht alle Dateien in `dist/` mit einem separaten Neubau und meldet zusätzliche, fehlende oder abweichende Dateien. Der vorhandene Build bleibt dabei unverändert.
 
 Die Integrationstests starten die API auf einem freien lokalen Port und verwenden eine temporäre Datenbank. Sie prüfen Seed-Daten, Validierung, Progression, PRs, Programmrotation und das unveränderte Datenmodell nach abgelehnten Trainings. Die persönliche lokale Datenbank wird dabei nicht verwendet.
 
@@ -86,7 +89,7 @@ Die ursprüngliche Vorgabe sah fünf wählbare Akzentfarben, abgerundete Zink-Ka
 
 - Alle SQL-Werte gehen als Parameter in vorbereitete Statements. Die einzigen Template-Strings in SQL setzen feste Spaltennamen aus `ROUTINE_DEFAULTS` ein, nie Eingaben.
 - Jede Eingabe wird serverseitig geprüft (`server/validators.js`). Freitext wird erst nach der Längenprüfung bereinigt, damit übergroße Eingaben den Server nicht blockieren.
-- Schreibende Anfragen von fremden Websites werden abgelehnt (Origin-Prüfung). Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
+- Bei schreibenden Browseranfragen müssen Protokoll, Host und Port der Origin mit dem Server übereinstimmen. Der Vite-Entwicklungsserver sperrt SQLite-Dateien inklusive Journalen. Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
 - Die ausgelieferte Seite sendet eine Content-Security-Policy und darf nicht eingebettet werden.
 - Wger- und KI-Endpunkte haben Zeitlimits und Ratenbegrenzungen; der API-Schlüssel bleibt auf dem Server.
 
@@ -220,7 +223,7 @@ Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Program
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 79 automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
+- Automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
 - Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.
