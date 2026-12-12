@@ -66,30 +66,14 @@ app.use((req, res, next) => {
   if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
   // Lokale Ein-Personen-App ohne Login: Ohne diese Prüfung könnte jede fremde
   // Website per fetch() an http://localhost:3001 Daten schreiben (CSRF).
-  // Schreibende Anfragen sind deshalb nur vom eigenen Host bzw. localhost erlaubt.
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin) {
-    try {
-      const origin = new URL(req.headers.origin);
-      const requestHost = new URL(`http://${req.headers.host}`).hostname;
-      if (
-        origin.hostname !== requestHost &&
-        !(
-          ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) &&
-          ["localhost", "127.0.0.1", "[::1]"].includes(requestHost)
-        )
-      ) {
-        return res
-          .status(403)
-          .json({
-            errors: {
-              origin: "Anfragen von fremden Websites sind nicht erlaubt.",
-            },
-          });
-      }
-    } catch {
-      return res
-        .status(403)
-        .json({ errors: { origin: "Ungültiger Anfrageursprung." } });
+  // Auch andere lokale Ports sind eigene Websites. Der Vite-Proxy reicht
+  // den ursprünglichen Host mitsamt Port durch. CLI-Clients senden keine Origin.
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin !== undefined) {
+    const expectedOrigin = `${req.protocol}://${req.headers.host}`;
+    if (req.headers.origin !== expectedOrigin) {
+      return res.status(403).json({
+        errors: { origin: "Anfragen von fremden Websites sind nicht erlaubt." },
+      });
     }
   }
   next();
@@ -649,6 +633,8 @@ app.use("/api", (_req, res) =>
 const distPath = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
 if (existsSync(distPath)) {
   app.use(express.static(distPath));
+  // Veraltete Chunk-URLs dürfen nicht als erfolgreich geladenes HTML enden.
+  app.use(["/assets", "/models"], (_req, res) => res.status(404).end());
   app.get("/{*splat}", (_req, res) =>
     res.sendFile(resolve(distPath, "index.html")),
   );

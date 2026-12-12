@@ -2,7 +2,11 @@
 
 Eine Fitness-App, mit der man neben physischen Gains auch sein Wissen erweitert. Lokale Full-Stack-Anwendung mit React, Vite, Express und SQLite: Programme planen, Arbeitssätze protokollieren, Pausen stoppen und den Fortschritt anhand der Trainingshistorie verfolgen. Die Gewichte für das nächste Training passen sich automatisch an die tatsächlich erreichten Wiederholungen an.
 
-**Pausenwissen:** In jeder Satzpause erscheint eine Karte zur Trainingslehre (Progression, Muskelaufbau, Kraft, Technik, Regeneration): Frage, drei Antworten, nach dem Antworten die Begründung mit Quelle. Der Server bewertet die Antwort und plant die Wiederholung nach dem Leitner-System (Stufe 1–5, Abstände von 1 bis 16 Tagen). Der Wissensstand steht auf der Startseite neben dem Trainingsvolumen. Die App hieß früher „Liftin’“.
+**Wissen** bündelt unter `/knowledge` die 40 vorhandenen Beiträge zur Trainingslehre mit Quellen. Suche und Themenfilter lassen sich kombinieren. In Satzpausen läuft nur der Timer.
+
+**3D-Ansichten** gibt es für die zwölf mitgelieferten Übungen auf der Startseite, im Katalog und im Training sowie für die zugehörigen Technikbeiträge. Ziehen oder Pfeiltasten drehen das Modell. Mit Start, Pause und dem Schieberegler lässt sich die Bewegung betrachten. Die Modelle sind schematisch. Eigene Übungen bleiben ohne Animation nutzbar. Geräte ohne WebGL zeigen Standbilder.
+
+![Gainmaster auf dem Desktop](docs/gainmaster-preview.png)
 
 ## Starten
 
@@ -19,6 +23,7 @@ Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen 
 
 ```bash
 npm run build
+npm run check:build
 npm start
 ```
 
@@ -27,6 +32,8 @@ Der Produktionsstart liefert die gebaute SPA und die API gemeinsam unter **http:
 ```bash
 npm test
 ```
+
+`npm run check:build` vergleicht alle Dateien in `dist/` mit einem separaten Neubau und meldet zusätzliche, fehlende oder abweichende Dateien. Der vorhandene Build bleibt dabei unverändert.
 
 Die Integrationstests starten die API auf einem freien lokalen Port und verwenden eine temporäre Datenbank. Sie prüfen Seed-Daten, Validierung, Progression, PRs, Programmrotation und das unveränderte Datenmodell nach abgelehnten Trainings. Die persönliche lokale Datenbank wird dabei nicht verwendet.
 
@@ -66,22 +73,23 @@ Zum Zurücksetzen der Demo den Server beenden, `server/gainmaster.db` (bzw. eine
 - `server/validators.js`: strikte serverseitige Prüfung und deutsche Fehlermeldungen je Eingabefeld.
 - `server/external.js`: Wger-Anbindung und KI- beziehungsweise regelbasierte Programmgenerierung.
 - `server/knowledge.js`: reine Lernlogik für Pausenwissen (Leitner-Stufen, Fälligkeit, Kartenauswahl, Wissensstand); `server/knowledge-routes.js`: die zugehörigen Endpunkte; `server/knowledge-cards.js`: die 40 mitgelieferten Karten mit Quellen.
-- `src/components/knowledge/RestKnowledgeCard.jsx`: die Karte in der Satzpause; `src/pages/HomeDashboard.jsx`: Startseite mit Wissensstand und drei Live-Demos.
+- `src/pages/KnowledgePage.jsx` liest Beiträge über `GET /api/knowledge/library`. Die älteren Quiz-Endpunkte bleiben für bestehende Clients erhalten.
+- `src/components/Model.jsx` lädt Three.js und die prozeduralen Modelle in `src/models/` bei Bedarf. Die Standbilder liegen unter `public/models/`.
 - `tests/api.test.js`: Integrationstests gegen eine echte Express-Instanz und eine isolierte SQLite-Datenbank.
 
 ## Design-System und bewusste Abweichungen von der Vorgabe
 
 Die ursprüngliche Vorgabe sah fünf wählbare Akzentfarben, abgerundete Zink-Karten, eine 256-px-Seitenleiste ab 768 px und eine Glas-Tab-Leiste vor. Diese Teile wurden bewusst durch das Design-System in `DESIGN.md` ersetzt:
 
-- **Keine wählbaren Akzentfarben.** Farbe hat eine feste Bedeutung: Amber heißt „jetzt / aktuelle Aktion“, Grün „Ziel geschafft“, Rot „verfehlt“, Cyan „neuer Rekord“. Wäre die Farbe frei wählbar, könnte sie diese Bedeutung nicht tragen. Alle Gewichte, Timer und Wiederholungen stehen weiterhin in Ziffern gleicher Breite.
-- **Eckige Flächen, Linien statt Schatten** und eine Schrift (Saira) mit Breitenachse für Zahlen, Text und Beschriftungen.
-- **Navigation:** Seitenleiste mit 232 px ab 900 px, darunter eine Tab-Leiste mit fester Fläche statt Glaseffekt.
+- Orange markiert Aktionen und die aktuelle Auswahl. Grün, Rot und Cyan kennzeichnen erreichte Ziele, Fehlversuche und Rekorde.
+- Barlow Condensed für Titel, Saira für Messwerte und DM Sans für Navigation und Fließtext.
+- Ab 900 px steht die Navigation oben. Auf kleineren Geräten sind die sechs Bereiche über die untere Leiste erreichbar.
 
 ## Sicherheit
 
 - Alle SQL-Werte gehen als Parameter in vorbereitete Statements. Die einzigen Template-Strings in SQL setzen feste Spaltennamen aus `ROUTINE_DEFAULTS` ein, nie Eingaben.
 - Jede Eingabe wird serverseitig geprüft (`server/validators.js`). Freitext wird erst nach der Längenprüfung bereinigt, damit übergroße Eingaben den Server nicht blockieren.
-- Schreibende Anfragen von fremden Websites werden abgelehnt (Origin-Prüfung). Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
+- Bei schreibenden Browseranfragen müssen Protokoll, Host und Port der Origin mit dem Server übereinstimmen. Der Vite-Entwicklungsserver sperrt SQLite-Dateien inklusive Journalen. Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
 - Die ausgelieferte Seite sendet eine Content-Security-Policy und darf nicht eingebettet werden.
 - Wger- und KI-Endpunkte haben Zeitlimits und Ratenbegrenzungen; der API-Schlüssel bleibt auf dem Server.
 
@@ -159,7 +167,11 @@ Ungültige Daten ergeben **HTTP 400** mit konkreten deutschen Meldungen:
 
 Übungs- und Routinennamen haben 3–60 Zeichen und dürfen keine Injection-Zeichen enthalten. Gewichte liegen zwischen 0 und 500 kg in 0,25-kg-Schritten, Sätze zwischen 1 und 15, Wiederholungsgrenzen zwischen 1 und 100 mit `min <= max` (bei Double Progression `min < max`), Steigerungen zwischen 0,5 und 25 kg und die Pause nach erfolgreichen Sätzen zwischen 10 und 600 Sekunden. Das Frontend prüft dieselben Regeln bereits während der Eingabe.
 
-### Pausenwissen
+### Wissen
+
+`GET /api/knowledge/library` liefert Thema, Frage, Erklärung, Quelle, Quellenart und ggf. Übungs-ID. Die Abfrage schreibt keinen Lernfortschritt.
+
+### Frühere Quiz-API
 
 ```bash
 # Nächste Karte für eine laufende Pause (ohne Lösung und Begründung)
@@ -173,7 +185,7 @@ curl -X POST http://localhost:3001/api/knowledge/cards/12/answers \
 curl http://localhost:3001/api/knowledge/summary
 ```
 
-Die Lösung verlässt den Server erst nach dem Antworten. `choice` muss eine der angezeigten Antworten sein, `context` ist `rest`, `rest_fail` oder `library`; Pausenkarten brauchen die `workout_request_id` des laufenden Trainings. Dieselbe `request_id` liefert die gespeicherte Antwort erneut (200), mit anderer Wahl ergibt sie 409. Jede Karte zählt pro Training einmal, höchstens fünf Karten pro Training werden gewertet (sonst 409).
+Der Quiz-Endpunkt für die nächste Karte enthält keine Lösung. `choice` muss eine der angezeigten Antworten sein, `context` ist `rest`, `rest_fail` oder `library`; Pausenkarten brauchen die `workout_request_id` des laufenden Trainings. Dieselbe `request_id` liefert die gespeicherte Antwort erneut (200), mit anderer Wahl ergibt sie 409. Jede Karte zählt pro Training einmal, höchstens fünf Karten pro Training werden gewertet (sonst 409).
 
 ## Automatische Progression
 
@@ -211,7 +223,7 @@ Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Program
 ## Verifikation
 
 - `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- 79 automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
+- Automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
 - Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
 - Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
 - Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.

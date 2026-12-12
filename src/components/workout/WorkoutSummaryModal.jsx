@@ -24,7 +24,6 @@ export default function WorkoutSummaryModal({ summary, onClose }) {
   const prs = summary.newPRs ?? [];
   const changes = summary.progressionChanges ?? [];
   const minutes = Math.max(0, Math.round((Number(workout.duration_sec) || 0) / 60));
-  const knowledge = summary.knowledgeAnswers ?? [];
 
   return (
     <LiDialog title={`Training gespeichert · ${workout.routine_name}`} onClose={onClose} wide>
@@ -35,9 +34,6 @@ export default function WorkoutSummaryModal({ summary, onClose }) {
         <LiReadout label="Dauer" value={minutes} unit="min" size="m" />
       </div>
 
-      {knowledge.length > 0 && (
-        <p className="li-body-s">Pausenwissen: {knowledge.length} {knowledge.length === 1 ? "Karte" : "Karten"} beantwortet, {knowledge.filter((answer) => answer.correct).length} richtig.</p>
-      )}
 
       {prs.length > 0 && (
         <section aria-labelledby="summary-prs" className="li-field">

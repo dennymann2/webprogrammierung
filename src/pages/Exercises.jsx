@@ -1,3 +1,4 @@
+import { ExerciseView } from "../components/Model";
 import React, { useCallback, useState } from "react";
 import { Globe2, Plus, Search, X } from "lucide-react";
 import { api, equipmentNames, muscleNames } from "../lib";
@@ -6,7 +7,6 @@ import {
   Button,
   Empty,
   ErrorBox,
-  ExerciseGlyph,
   Field,
   Modal,
   PageTitle,
@@ -74,7 +74,7 @@ export default function Exercises({ data, refresh, notify, onOpenWger }) {
       <div className="exercise-catalog">
         {visible.map((ex) => (
           <article className="catalog-item" key={ex.id}>
-            <ExerciseGlyph group={ex.muscle_group} large />
+            <ExerciseView exercise={ex} preview />
             <div className="grow">
               <h3>{ex.name}</h3>
               <p>

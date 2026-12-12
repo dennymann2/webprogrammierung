@@ -4,7 +4,14 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { "/api": "http://localhost:3001" } },
+  server: {
+    // Host inkl. Frontend-Port für die Origin-Prüfung der API erhalten.
+    proxy: { "/api": { target: "http://localhost:3001", changeOrigin: false } },
+    fs: {
+      // Vite ersetzt bei eigener Konfiguration die Standardliste vollständig.
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "*.{db,sqlite,sqlite3}{,-shm,-wal,-journal}"],
+    },
+  },
   build: {
     rollupOptions: {
       output: {

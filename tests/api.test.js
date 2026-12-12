@@ -859,6 +859,62 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
     assert.equal(response.headers.get("x-frame-options"), "DENY");
   });
 
+  test("writes from the app reach validation, foreign browser origins are refused", async () => {
+    const write = (origin) => fetch(`${baseUrl}/api/exercises`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    assert.equal((await write(baseUrl)).status, 400);
+    for (const origin of ["null", "https://example.org", "http://127.0.0.1:1"]) {
+      assert.equal((await write(origin)).status, 403);
+    }
+  });
+
+  test("same-origin browser writes work through the Vite development proxy", async () => {
+    const { createServer } = await import("vite");
+    const { default: config } = await import("../vite.config.js");
+    const proxy = { ...config.server.proxy["/api"], target: baseUrl };
+    const dev = await createServer({
+      configFile: false,
+      server: { host: "127.0.0.1", port: 0, proxy: { "/api": proxy }, watch: null, hmr: false },
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      await dev.listen();
+      const origin = `http://127.0.0.1:${dev.httpServer.address().port}`;
+      const result = await fetch(`${origin}/api/exercises`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Proxy Curl", muscle_group: "Arms", equipment: "dumbbell" }),
+      });
+      assert.equal(result.status, 201);
+      assert.equal((await result.json()).name, "Proxy Curl");
+    } finally {
+      await dev.close();
+    }
+  });
+
+  test("private API data is not cached and incomplete and oversized JSON get safe errors", async () => {
+    const response = await fetch(`${baseUrl}/api/bootstrap`);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("x-powered-by"), null);
+    for (const [body, status] of [["{", 400], [JSON.stringify({ notes: "x".repeat(256 * 1024) }), 413]]) {
+      const result = await fetch(`${baseUrl}/api/workouts/complete`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body,
+      });
+      assert.equal(result.status, status);
+      assert.deepEqual(Object.keys(await result.json()), ["errors"]);
+    }
+  });
+
+  test("missing build assets never return the SPA document", async () => {
+    for (const path of ["/assets/old-build.js", "/models/old-model.webp"]) {
+      assert.equal((await fetch(baseUrl + path)).status, 404);
+    }
+  });
+
   test("oversized markup is rejected quickly and harmless angle brackets survive", async () => {
     const started = Date.now();
     const flood = await request("/exercises", "POST", {
@@ -959,6 +1015,19 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
     assert.equal(await remove(`/routines/${routines[0].id}`), 204);
     const after = activeProgram(await bootstrap());
     assert.equal(after.routines[after.next_routine_index].id, created.data.id);
+  });
+
+  test("the knowledge library exposes sourced articles without requiring answers", async () => {
+    const { status, data } = await request("/knowledge/library");
+    assert.equal(status, 200);
+    assert.equal(data.length, 40);
+    assert.equal(new Set(data.map(item => item.topic)).size, 5);
+    assert.equal(data.filter(item => item.exercise_id).length, 8);
+    for (const item of data) {
+      assert.ok(item.question && item.explanation && item.source && item.source_type);
+      assert.equal(item.correct_index, undefined);
+      assert.equal(item.options_json, undefined);
+    }
   });
 
   test("knowledge cards are seeded with a demo learning state and summarized in bootstrap", async () => {

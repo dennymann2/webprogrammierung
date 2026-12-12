@@ -163,53 +163,6 @@ export function WorkoutProvider({ children }) {
       window.removeEventListener("focus", tick);
     };
   }, [state.restTimer.isRunning, dispatch]);
-  // Pausenwissen: Mit jeder neuen Pause (neuer Endzeitpunkt) eine Karte laden – nicht bei
-  // jedem Tick. Eine noch unbeantwortete Karte bleibt stehen; offline bleibt die Karte einfach weg.
-  const knowledgeSequence = useRef(0);
-  const restEndsAt = state.restTimer.endsAt;
-  useEffect(() => {
-    const { activeSession, knowledgeCard, restTimer } = stateRef.current;
-    if (!restEndsAt || !activeSession || activeSession.knowledge?.hidden) return;
-    if (knowledgeCard && knowledgeCard.status !== "answered") return;
-    const sequence = ++knowledgeSequence.current;
-    const params = new URLSearchParams({
-      context: restTimer.mode === "fail" ? "rest_fail" : "rest",
-      workout_request_id: activeSession.request_id,
-    });
-    if (restTimer.exerciseId) params.set("exercise_id", String(restTimer.exerciseId));
-    const shown = activeSession.knowledge?.shown ?? [];
-    if (shown.length) params.set("exclude", shown.slice(-50).join(","));
-    api(`/knowledge/next?${params}`)
-      .then((data) => {
-        // Die Antwort-ID entsteht hier, nicht beim Absenden: Ein Retry nach verlorener
-        // Antwort trägt dieselbe ID und wird vom Server nicht doppelt gewertet.
-        const requestId = globalThis.crypto?.randomUUID?.() ?? `answer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        if (sequence === knowledgeSequence.current && data.card) dispatch({ type: "KNOWLEDGE_CARD_LOADED", payload: { card: data.card, requestId } });
-      })
-      .catch(() => {});
-  }, [restEndsAt, dispatch]);
-
-  const answerKnowledgeCard = useCallback(async (choice) => {
-    const { activeSession, knowledgeCard, restTimer } = stateRef.current;
-    if (!knowledgeCard || knowledgeCard.status !== "open") return;
-    dispatch({ type: "KNOWLEDGE_ANSWER_SUBMITTED", payload: { choice } });
-    try {
-      const result = await api(`/knowledge/cards/${knowledgeCard.card.id}/answers`, {
-        method: "POST",
-        body: {
-          choice,
-          context: restTimer.mode === "fail" ? "rest_fail" : "rest",
-          exercise_id: restTimer.exerciseId ?? null,
-          workout_request_id: activeSession?.request_id ?? null,
-          request_id: knowledgeCard.requestId,
-        },
-      });
-      dispatch({ type: "KNOWLEDGE_ANSWER_RESULT", payload: { result } });
-    } catch (err) {
-      dispatch({ type: "KNOWLEDGE_ANSWER_FAILED", payload: { message: err.message } });
-    }
-  }, [dispatch]);
-
   // Letzte Sicherung beim Verlassen der Seite (pagehide feuert auch auf iOS zuverlässig).
   useEffect(() => {
     const save = () => persist(stateRef.current);
@@ -219,7 +172,7 @@ export function WorkoutProvider({ children }) {
 
   // useMemo: Ein neues Kontextobjekt nur bei echten Änderungen, damit nicht jeder
   // Render des Providers alle Konsumenten neu rendert.
-  const value = useMemo(() => ({ ...state, state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout, answerKnowledgeCard }), [state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout, answerKnowledgeCard]);
+  const value = useMemo(() => ({ ...state, state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout }), [state, dispatch, loading, error, storageError, isCompleting, refresh, completeWorkout]);
   return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>;
 }
 

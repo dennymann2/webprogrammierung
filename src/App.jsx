@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { CalendarDays, ChartNoAxesCombined, Check, Dumbbell, House, ListChecks, RefreshCw, X } from "lucide-react";
+import { BookOpen, CalendarDays, ChartNoAxesCombined, Check, Dumbbell, House, ListChecks, RefreshCw, X } from "lucide-react";
 import { useWorkout } from "./context/WorkoutContext";
 import FloatingWorkoutBar from "./components/FloatingWorkoutBar";
 import { LiAlert, LiButton, LiIcon } from "./design/primitives";
 import "./design/app-shell.css";
+import KnowledgePage from "./pages/KnowledgePage";
 import HomeDashboard from "./pages/HomeDashboard";
 import ActiveWorkoutPage from "./pages/ActiveWorkoutPage";
 import RoutinesPage from "./pages/RoutinesPage";
@@ -20,11 +21,15 @@ const navigation = [
   { to: "/routines", name: "Programme", icon: ListChecks },
   { to: "/history", name: "Verlauf", icon: CalendarDays },
   { to: "/analytics", name: "Statistik", icon: ChartNoAxesCombined },
+  { to: "/knowledge", name: "Wissen", icon: BookOpen },
 ];
 
 function Wordmark() {
-  // „gain“ kräftig, „master“ leichter: Training und Wissen. Das Amber-Quadrat ist das einzige Signal im Logo.
-  return <Link to="/" className="li-wordmark" aria-label="Gainmaster – Heute">gain<span className="li-wordmark__master">master</span><i className="li-wordmark__mark" aria-hidden="true" /></Link>;
+  return <Link to="/" className="li-wordmark" aria-label="Gainmaster – Heute"><img src="/favicon.svg" alt="" />Gainmaster</Link>;
+}
+
+function Today() {
+  return <time className="today"><CalendarDays size={16} />{new Date().toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</time>;
 }
 
 export default function App() {
@@ -34,7 +39,7 @@ export default function App() {
   const location = useLocation();
   const notify = useCallback((message) => setToast(message), []);
   const current = navigation.find((item) => item.end ? location.pathname === "/" : location.pathname.startsWith(item.to));
-  const liveVisible = !!activeSession && ["/", "/routines", "/history", "/analytics"].includes(location.pathname);
+  const liveVisible = !!activeSession && ["/", "/routines", "/history", "/analytics", "/knowledge"].includes(location.pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title = `${current?.name || (location.pathname === "/system" ? "Design System" : "Gainmaster")} · Gainmaster`;
@@ -49,15 +54,13 @@ export default function App() {
     navigate("/workout");
   }, [dispatch, navigate]);
   const shared = { data: { programs, exercises, workouts: history }, refresh, notify, startWorkout, activeWorkout: activeSession };
-  const activeProgram = programs.find((program) => program.is_active);
-  const nextRoutine = activeProgram?.routines?.[Number(activeProgram.next_routine_index || 0) % (activeProgram.routines.length || 1)];
   // The design system reference renders outside the shell so nothing leaks in.
   if (location.pathname === "/system") return <React.Suspense fallback={null}><DesignSystemPage /></React.Suspense>;
   const retry = () => refresh().catch(() => {});
   return (
     <div className={`li-shell ${liveVisible ? "li-shell--live" : ""}`}>
       <a className="li-root li-shell__skip" href="#main-content">Zum Inhalt springen</a>
-      <aside className="li-root li-shell__sidebar">
+      <header className="li-root li-shell__top">
         <Wordmark />
         <nav className="li-shell__nav" aria-label="Hauptnavigation">
           {navigation.map((item) => (
@@ -66,16 +69,10 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
-        {activeProgram && (
-          <Link className="li-shell__program" to="/routines">
-            <span className="li-label">Programm</span>
-            <span className="li-title-s">{activeProgram.name}</span>
-            {nextRoutine && <span className="li-body-s">Als Nächstes: {nextRoutine.name}</span>}
-          </Link>
-        )}
-      </aside>
+        <Today />
+      </header>
       <header className="li-root li-shell__mobilebar">
-        <Wordmark />
+        <Wordmark /><Today />
       </header>
 
       <main id="main-content" className="li-shell__main" tabIndex={-1}>
@@ -93,6 +90,7 @@ export default function App() {
             <Route path="/" element={<HomeDashboard />} />
             <Route path="/workout" element={<ActiveWorkoutPage />} />
             <Route path="/routines" element={<RoutinesPage {...shared} />} />
+            <Route path="/knowledge" element={<KnowledgePage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/programs" element={<Navigate to="/routines" replace />} />

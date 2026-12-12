@@ -204,7 +204,7 @@ test("successful completion updates history, next routine, weights and summary w
   assert.deepEqual(saved.restTimer, emptyRestTimer);
   assert.equal(saved.history[0], response.workout);
   // Die Zusammenfassung trägt zusätzlich die in diesem Training beantworteten Karten.
-  assert.deepEqual(saved.lastWorkoutSummary, { ...response, knowledgeAnswers: [] });
+  assert.deepEqual(saved.lastWorkoutSummary, response);
   assert.equal(saved.programs[0].next_routine_index, 1);
   assert.equal(saved.programs[0].routines[0].exercises[0].current_weight, 82.5);
   assert.equal(saved.routines[0].exercises[0].current_weight, 82.5);
