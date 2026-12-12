@@ -15,11 +15,11 @@
 :root {
   /* Graphite: cool, slightly blue neutral. Not Tailwind zinc. */
   --li-graphite-1000: #07090c;
-  --li-graphite-950: #0b0d11;
-  --li-graphite-900: #11141a;
-  --li-graphite-850: #171b22;
+  --li-graphite-950: #0d0e10;
+  --li-graphite-900: #161719;
+  --li-graphite-850: #1b1d20;
   --li-graphite-800: #1e232c;
-  --li-graphite-700: #2a303b;
+  --li-graphite-700: #303134;
   --li-graphite-600: #3a414e;
   --li-graphite-500: #535b6a;
   --li-graphite-400: #7a8393;
@@ -29,10 +29,10 @@
   --li-graphite-50: #f5f6f8;
 
   /* Amber dial: the signal. */
-  --li-amber-300: #ffcf5c;
-  --li-amber-500: #ffb000;
-  --li-amber-700: #a87400;
-  --li-amber-950: #2b1f05;
+  --li-amber-300: #ff8149;
+  --li-amber-500: #ff6028;
+  --li-amber-700: #d94c17;
+  --li-amber-950: #371d13;
 
   /* Readout colors: only for results, never decoration. */
   --li-green-500: #5ed38c;
@@ -178,7 +178,7 @@
   --li-type-label-tracking: 0.14em;
 
   /* Layout */
-  --li-layout-sidebar: 232px;
+  --li-layout-sidebar: 0px;
   --li-layout-content-max: 1200px;
   --li-layout-gutter: var(--li-space-6);
   --li-layout-gutter-mobile: var(--li-space-5);

@@ -14,6 +14,8 @@ import App from "./App.jsx";
 import { WorkoutProvider } from "./context/WorkoutContext";
 import "./styles.css";
 import "./shell.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "./forge.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

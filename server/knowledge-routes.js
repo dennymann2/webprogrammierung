@@ -3,10 +3,7 @@ import { db } from "./db.js";
 import { routeId, validateKnowledgeAnswer, validateKnowledgeQuery } from "./validators.js";
 import { CARDS_PER_TRAINING, applyAnswer, pickCard, summarizeKnowledge } from "./knowledge.js";
 
-/**
- * Pausenwissen-API. Bewertet wird nur auf dem Server: Die richtige Antwort und
- * die Begründung verlassen ihn erst, nachdem geantwortet wurde.
- */
+// Der Lesebereich ist unabhängig von den bisherigen Quiz-Endpunkten.
 export const knowledgeRouter = Router();
 
 const allCards = db.prepare("SELECT * FROM knowledge_cards ORDER BY id");
@@ -55,6 +52,11 @@ class KnowledgeError extends Error {
     this.errors = errors;
   }
 }
+
+const articles = db.prepare(
+  "SELECT id, topic, exercise_id, question, explanation, source, source_type FROM knowledge_cards ORDER BY id",
+);
+knowledgeRouter.get("/knowledge/library", (_req, res) => res.json(articles.all()));
 
 knowledgeRouter.get("/knowledge/summary", (_req, res) => res.json(knowledgeSummary()));
 

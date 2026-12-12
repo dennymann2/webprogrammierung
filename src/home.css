@@ -1,24 +1,13 @@
 /* Heute (Startseite) im Instrument-System. 8/4-Raster nach DESIGN.md §5. Tokens only. */
 .li-home { display: grid; gap: var(--li-space-6); }
-.li-home__head { display: grid; gap: var(--li-space-3); max-width: 68ch; }
-.li-home__purpose { color: var(--li-color-text-secondary); }
 .li-home__grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--li-space-6); align-items: start; }
-.li-home__next-body { display: grid; gap: var(--li-space-5); }
-.li-home__rotation { color: var(--li-color-text-tertiary); }
-.li-home__weight { display: grid; justify-items: end; gap: var(--li-space-1); }
-.li-home__side { display: grid; gap: var(--li-space-6); }
-.li-home__week, .li-home__knowledge { display: grid; gap: var(--li-space-5); }
-.li-home__weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--li-segment-gap); margin-top: var(--li-space-2); }
-.li-home__weekdays span { font-size: var(--li-type-label-size); font-weight: var(--li-type-label-weight); font-stretch: var(--li-type-label-width); color: var(--li-color-text-tertiary); text-align: center; }
-.li-home__weekdays span[data-today] { color: var(--li-color-text-max); }
 .li-home__link { color: var(--li-color-text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 .li-home__link:hover { color: var(--li-color-text-max); }
-.li-home__guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--li-space-6); }
+.li-home__guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--li-space-6); }
 .li-home__step { display: grid; gap: var(--li-space-4); align-content: start; padding-top: var(--li-space-4); border-top: var(--li-border-width) solid var(--li-color-line); }
 .li-home__demo { display: flex; align-items: center; gap: var(--li-space-4); }
 .li-home__demo .li-training__weight { display: none; }
 .li-home__demo > .li-body-s { flex: 1; }
-.li-home__demo-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--li-space-3); }
 .li-home__hint { color: var(--li-color-text-tertiary); }
 .li-home__step .li-label[data-state="hit"] { color: var(--li-color-hit); }
 .li-home__step .li-label[data-state="miss"] { color: var(--li-color-miss); }

@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Calculator, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUpRight, Dumbbell, Layers, Calculator, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
 import GymCalculatorModal from "../components/workout/GymCalculatorModal";
 import SetCell from "../components/workout/SetCell";
 import { useWorkout } from "../context/WorkoutContext";
 import { cycleSet } from "../context/workoutReducer";
 import { sharesProgression } from "../../server/progression.js";
-import { LiButton, LiIcon, LiPanel, LiReadout, LiSegments, LiTag } from "../design/primitives";
-import { date, localDay, number, time } from "../lib";
-import "../components/knowledge/knowledge.css";
+import { LiButton, LiIcon, LiPanel, LiTag } from "../design/primitives";
+import { date, muscleNames, localDay, number, time } from "../lib";
+import Model, { ExerciseView } from "../components/Model";
 import "../home.css";
 
 const GUIDE_STORAGE_KEY = "gainmaster.guide.open";
@@ -42,19 +42,14 @@ function weekNumber(dateValue) {
 
 function readGuideOpen() {
   try {
-    return window.localStorage.getItem(GUIDE_STORAGE_KEY) !== "0";
+    return window.localStorage.getItem(GUIDE_STORAGE_KEY) === "1";
   } catch {
     return true;
   }
 }
 
-/**
- * Heute: erklärt in einem Satz, wozu Gainmaster da ist, zeigt das nächste
- * Training (die eine Aktion dieser Seite), Woche, Volumen und Wissensstand,
- * und lässt die drei Kernideen direkt ausprobieren.
- */
 export default function HomeDashboard() {
-  const { programs = [], history = [], knowledge, activeSession, lastWorkoutSummary, dispatch, loading } = useWorkout();
+  const { programs = [], history = [], activeSession, lastWorkoutSummary, dispatch, loading } = useWorkout();
   const navigate = useNavigate();
   const [guideOpen, setGuideOpen] = useState(readGuideOpen);
   const [tool, setTool] = useState(null);
@@ -67,14 +62,13 @@ export default function HomeDashboard() {
   const weekStart = new Date(now);
   weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
   weekStart.setHours(0, 0, 0, 0);
-  const thisWeek = sortedHistory.filter((workout) => new Date(workout.completed_at) >= weekStart);
+  const thisWeek = sortedHistory.filter((workout) => new Date(workout.completed_at) >= weekStart && new Date(workout.completed_at) <= now);
   const weekVolume = thisWeek.reduce((sum, workout) => sum + (Number(workout.total_volume) || 0), 0);
-  const totalVolume = history.reduce((sum, workout) => sum + (Number(workout.total_volume) || 0), 0);
   const days = weekDayNames.map((name, index) => {
     const day = new Date(weekStart);
     day.setDate(day.getDate() + index);
-    const trained = thisWeek.some((workout) => localDay(workout.completed_at) === localDay(day));
-    return { name, trained, isToday: localDay(day) === localDay(now) };
+    const sessions = thisWeek.filter((workout) => localDay(workout.completed_at) === localDay(day));
+    return { name, date: localDay(day), trained: sessions.length > 0, volume: sessions.reduce((sum, w) => sum + Number(w.total_volume), 0), isToday: localDay(day) === localDay(now) };
   });
   const records = useMemo(() => {
     const latest = new Map();
@@ -86,7 +80,8 @@ export default function HomeDashboard() {
     return [...latest.values()].slice(0, 3);
   }, [sortedHistory]);
   const workingSets = routine?.exercises.reduce((sum, exercise) => sum + exercise.target_sets, 0) || 0;
-  const accuracy = knowledge?.accuracy_30d?.answered ? Math.round((knowledge.accuracy_30d.correct / knowledge.accuracy_30d.answered) * 100) : null;
+  const peak = Math.max(1, ...days.map(day => day.volume));
+  const [title, subtitle] = (routine?.name || "").split(/ · (.*)/);
   const toggleGuide = () => {
     setGuideOpen((open) => {
       try { window.localStorage.setItem(GUIDE_STORAGE_KEY, open ? "0" : "1"); } catch { /* nur Komfort */ }
@@ -100,68 +95,54 @@ export default function HomeDashboard() {
 
   return (
     <div className="li-root li-home" data-density="dense">
-      <header className="li-home__head">
-        <h1 className="li-title-l">{now.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" })}</h1>
-        <p className="li-body li-home__purpose">Trainingslog für Krafttraining. Du loggst Sätze, Gainmaster rechnet das nächste Arbeitsgewicht aus und stellt dir in jeder Pause eine Frage zur Trainingslehre.</p>
-      </header>
+      <section className="stage">
+        <Model />
+        <div className="stage-copy">
+          <Link to="/routines" className="kicker">{activeProgram?.name || "Programme"}</Link>
+          {routine ? <>
+            <h1>{title}</h1>
+            {subtitle && <p>{subtitle}</p>}
+            <div className="prescription"><Dumbbell size={17} />{routine.exercises.length} Übungen <Layers size={17} />{workingSets} Arbeitssätze</div>
+            <LiButton variant="primary" size="large" icon={Play} onClick={startWorkout}>{activeSession ? "Training fortsetzen" : "Training starten"}</LiButton>
+            {activeSession && <small>Läuft gerade: {activeSession.routineName}</small>}
+          </> : <>
+            <h1>{loading ? "Wird geladen" : "Kein Programm aktiv"}</h1>
+            {!loading && <Link className="li-button li-button--primary" to="/routines">Programm wählen</Link>}
+          </>}
+        </div>
+      </section>
 
       <div className="li-home__grid">
-        <LiPanel signal className="li-home__next" aria-busy={loading}
-          label={routine ? `Als Nächstes · ${activeProgram.name}` : "Als Nächstes"}
-          action={routine && <span className="li-numeric-s li-home__rotation" title="Position in der Programmrotation">{routineIndex + 1} / {routines.length}</span>}>
-          {routine ? (
-            <div className="li-home__next-body">
-              <div>
-                <h2 className="li-title-m">{routine.name}</h2>
-                <p className="li-body-s">{routine.exercises.length} Übungen · {workingSets} Arbeitssätze</p>
+        <section>
+          <header className="section-heading"><h2>Übungen</h2><Link to="/routines?tab=exercises">Alle Übungen <ArrowUpRight size={16}/></Link></header>
+          {routine?.exercises.map(exercise => {
+            const increase = latestIncrease(exercise, routine, routines, sortedHistory, lastWorkoutSummary);
+            return <div key={exercise.id} className="lift">
+              <ExerciseView exercise={exercise} preview />
+              <div><strong>{exercise.name}</strong><span>{muscleNames[exercise.muscle_group] || exercise.muscle_group}</span></div>
+              <div>{exercise.target_sets} × {reps(exercise)} <span>Wdh.</span></div>
+              <div><b>{number(exercise.current_weight)}</b> kg
+                {increase > 0 && <span className="li-readout__delta" data-trend="up">+{number(increase)} kg</span>}
               </div>
-              <ul className="li-rows">
-                {routine.exercises.map((exercise) => {
-                  const increase = latestIncrease(exercise, routine, routines, sortedHistory, lastWorkoutSummary);
-                  return (
-                    <li key={exercise.id} className="li-row">
-                      <div><div className="li-title-s">{exercise.name}</div><div className="li-body-s">{exercise.target_sets} × {reps(exercise)} Wdh.</div></div>
-                      <span className="li-home__weight">
-                        <span><span className="li-numeric-m">{number(exercise.current_weight)}</span><span className="li-unit">kg</span></span>
-                        {increase > 0 && <span className="li-readout__delta" data-trend="up">+{number(increase)} kg</span>}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <LiButton variant="primary" size="large" block icon={Play} onClick={startWorkout}>{activeSession ? "Training fortsetzen" : "Training starten"}</LiButton>
-              {activeSession && <p className="li-body-s">Läuft gerade: {activeSession.routineName}</p>}
+            </div>;
+          })}
+          {!routine && <Link className="li-home__link" to="/routines">Programm wählen</Link>}
+        </section>
+        <section>
+          <header className="section-heading"><h2>Diese Woche</h2><Link to="/history">KW {weekNumber(now)} <ArrowUpRight size={16}/></Link></header>
+          <div className="week">
+            <div className="week-numbers">
+              <div><b>{thisWeek.length}</b> {thisWeek.length === 1 ? "Training" : "Trainings"}</div>
+              <div><b>{number(weekVolume / 1000, 1)}</b> t Volumen</div>
             </div>
-          ) : (
-            <div className="li-empty">
-              <h2 className="li-title-m">{loading ? "Daten werden geladen" : "Kein Programm aktiv"}</h2>
-              {!loading && <><p className="li-body-s">Aktiviere ein Programm. Dann stehen hier das nächste Training und seine Arbeitsgewichte.</p><Link className="li-button" to="/routines">Programm wählen</Link></>}
+            <div className="week-chart">
+              {days.map(day => <Link to={"/history?day=" + day.date} key={day.name} aria-label={day.name + ", " + number(day.volume) + " kg"} data-trained={day.trained || undefined} data-today={day.isToday || undefined} title={day.name + " · " + number(day.volume) + " kg"}>
+                <i style={{height: day.trained ? Math.max(6, day.volume / peak * 90) : 3}} />
+                {day.name}
+              </Link>)}
             </div>
-          )}
-        </LiPanel>
-
-        <div className="li-home__side">
-          <LiPanel label={`Woche · KW ${weekNumber(now)}`} action={<Link className="li-body-s li-home__link" to="/history">Verlauf</Link>}>
-            <div className="li-home__week">
-              <LiReadout value={String(thisWeek.length)} unit={thisWeek.length === 1 ? "Training" : "Trainings"} size="l" />
-              <div>
-                <LiSegments states={days.map((day) => (day.trained ? "on" : "off"))} label={`Trainiert an ${days.filter((day) => day.trained).length} von 7 Tagen`} />
-                <div className="li-home__weekdays" aria-hidden="true">{days.map((day) => <span key={day.name} data-today={day.isToday || undefined}>{day.name}</span>)}</div>
-              </div>
-              <LiReadout label="Volumen diese Woche" value={number(weekVolume / 1000, 1)} unit="t" size="m" caption={`Gesamt ${number(totalVolume / 1000, 1)} t aus ${history.length} Trainings`} />
-            </div>
-          </LiPanel>
-
-          <LiPanel label="Wissensstand">
-            {knowledge ? (
-              <div className="li-home__knowledge">
-                <LiReadout value={String(knowledge.mastered)} unit={`/ ${knowledge.total} Karten sicher`} size="l" />
-                <LiSegments states={[...Array(knowledge.mastered).fill("hit"), ...Array(knowledge.learning).fill("on"), ...Array(knowledge.new).fill("off")]} label={`${knowledge.mastered} sicher, ${knowledge.learning} in Wiederholung, ${knowledge.new} neu`} />
-                <p className="li-body-s">{knowledge.learning} in Wiederholung · {knowledge.due} fällig{accuracy != null && ` · ${accuracy} % richtig in 30 Tagen`}</p>
-              </div>
-            ) : <p className="li-body-s">Wird geladen.</p>}
-          </LiPanel>
-        </div>
+          </div>
+        </section>
       </div>
 
       <section className="li-panel li-home__guide" aria-labelledby="home-guide-heading">
@@ -173,7 +154,6 @@ export default function HomeDashboard() {
           <div id="home-guide-content" className="li-home__guide-grid">
             <OneTapDemo />
             <ProgressionGuide exercise={routine?.exercises[0]} />
-            <KnowledgeDemo />
           </div>
         )}
         <div className="li-home__tools">
@@ -263,37 +243,6 @@ function ProgressionGuide({ exercise }) {
         </ul>
       )}
       <Link className="li-body-s li-home__link" to="/routines">Regeln im Programm ändern</Link>
-    </div>
-  );
-}
-
-const demoCard = {
-  question: "Squat 100 kg × 5 Wdh. Welchen 1RM schätzt Gainmaster nach Epley?",
-  options: ["≈ 105 kg", "≈ 117 kg", "≈ 125 kg"],
-  correct: 1,
-  explanation: "Epley: Gewicht × (1 + Wdh. / 30) = 100 × 1,167 ≈ 116,7 kg. Rekorde in Gainmaster vergleichen diesen Schätzwert.",
-};
-
-/** Eine Pausenkarte zum Ausprobieren – wird lokal bewertet und nirgends gespeichert. */
-function KnowledgeDemo() {
-  const [choice, setChoice] = useState(null);
-  const answered = choice !== null;
-  const state = (index) => (!answered ? undefined : index === demoCard.correct ? "hit" : index === choice ? "miss" : "dim");
-  return (
-    <div className="li-home__step">
-      <h3 className="li-label">Pausenwissen</h3>
-      <p className="li-body-s">In jeder Pause eine Karte: Frage, drei Antworten, Begründung mit Quelle. Richtige Karten kommen in wachsenden Abständen wieder, falsche am nächsten Tag.</p>
-      <p className="li-title-s">{demoCard.question}</p>
-      <div className="li-knowledge__options">
-        {demoCard.options.map((option, index) => (
-          <button key={option} type="button" className="li-answer" data-state={state(index)} disabled={answered} onClick={() => setChoice(index)}>{option}</button>
-        ))}
-      </div>
-      {answered && <p className="li-body-s" aria-live="polite"><span className="li-label" data-state={choice === demoCard.correct ? "hit" : "miss"}>{choice === demoCard.correct ? "Richtig" : "Falsch"}</span> {demoCard.explanation}</p>}
-      <div className="li-home__demo-foot">
-        <p className="li-body-s li-home__hint">Demo · Es wird nichts gespeichert.</p>
-        {answered && <LiButton variant="ghost" icon={RotateCcw} onClick={() => setChoice(null)}>Nochmal</LiButton>}
-      </div>
     </div>
   );
 }

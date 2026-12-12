@@ -1,4 +1,4 @@
-/** Mitgelieferte Lernkarten für „Pausenwissen“. Jede Aussage ist mit ihrer Quelle belegt. */
+/** Mitgelieferte Lernkarten für „Wissen“. Jede Aussage ist mit ihrer Quelle belegt. */
 export const KNOWLEDGE_CARDS = Object.freeze([
   // ── Progression ────────────────────────────────────────────────────────
   {

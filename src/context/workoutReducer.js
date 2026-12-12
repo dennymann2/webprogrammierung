@@ -22,11 +22,7 @@ export const initialState = {
   activeSession: null,
   restTimer: { ...emptyRestTimer },
   lastWorkoutSummary: null,
-  // Pausenwissen: Wissensstand vom Server und die gerade gezeigte Karte.
-  knowledge: null,
-  knowledgeCard: null,
 };
-const emptySessionKnowledge = () => ({ shown: [], answers: [], hidden: false });
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isId = (value) => (typeof value === "number" || typeof value === "string") && Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -76,7 +72,6 @@ function newSet(exercise, id, values = {}) {
 function startTimer(seconds, mode, now, exerciseId = null) {
   const totalSec = Math.max(0, Math.min(3600, Math.round(Number(seconds) || 0)));
   const timer = { isRunning: totalSec > 0, remainingSec: totalSec, totalSec, mode: mode === "fail" ? "fail" : "success", endsAt: totalSec > 0 ? now + totalSec * 1000 : null };
-  // Die Übung, deren Satz die Pause ausgelöst hat: Danach wählt Pausenwissen die Karte.
   return exerciseId == null ? timer : { ...timer, exerciseId };
 }
 
@@ -125,7 +120,6 @@ export function workoutReducer(state, action) {
         routines: Array.isArray(data.routines) ? data.routines : programs.flatMap((program) => program.routines || []),
         exercises: Array.isArray(data.exercises) ? data.exercises : state.exercises,
         history: Array.isArray(data.workouts) ? data.workouts : Array.isArray(data.history) ? data.history : state.history,
-        knowledge: isObject(data.knowledge) ? data.knowledge : state.knowledge,
       };
     }
     case "START_WORKOUT": {
@@ -144,7 +138,6 @@ export function workoutReducer(state, action) {
           programId: routine.program_id,
           startedAt: new Date(now).toISOString(),
           notes: "",
-          knowledge: emptySessionKnowledge(),
           exercises: routine.exercises.map((exercise) => ({
             ...exercise,
             sets: Array.from({ length: numeric(exercise.target_sets, 3, 1, 15, true) }, (_, index) => newSet(exercise, `${id}-${exercise.exercise_id}-${index + 1}`, {
@@ -154,7 +147,6 @@ export function workoutReducer(state, action) {
         },
         restTimer: { ...emptyRestTimer },
         lastWorkoutSummary: null,
-        knowledgeCard: null,
       };
     }
     case "CYCLE_SET_STATUS": {
@@ -289,39 +281,11 @@ export function workoutReducer(state, action) {
         history: [workout, ...state.history.filter((item) => Number(item.id) !== Number(workout.id))],
         activeSession: matchesCurrent ? null : state.activeSession,
         restTimer: matchesCurrent ? { ...emptyRestTimer } : state.restTimer,
-        lastWorkoutSummary: matchesCurrent ? { ...response, knowledgeAnswers: state.activeSession.knowledge?.answers ?? [] } : response,
-        knowledgeCard: matchesCurrent ? null : state.knowledgeCard,
+        lastWorkoutSummary: response,
       };
     }
     case "CANCEL_WORKOUT":
-      return { ...state, activeSession: null, restTimer: { ...emptyRestTimer }, knowledgeCard: null };
-    case "KNOWLEDGE_CARD_LOADED": {
-      const card = payload.card;
-      if (!state.activeSession || !isObject(card) || !isId(card.id)) return state;
-      const knowledge = state.activeSession.knowledge ?? emptySessionKnowledge();
-      return {
-        ...state,
-        knowledgeCard: { card, requestId: String(payload.requestId ?? `answer-${card.id}-${now}`), status: "open", choice: null, result: null, error: null },
-        activeSession: { ...state.activeSession, knowledge: { ...knowledge, shown: [...knowledge.shown, card.id].slice(-50) } },
-      };
-    }
-    case "KNOWLEDGE_ANSWER_SUBMITTED":
-      return state.knowledgeCard?.status === "open" ? { ...state, knowledgeCard: { ...state.knowledgeCard, status: "grading", choice: payload.choice, error: null } } : state;
-    case "KNOWLEDGE_ANSWER_RESULT": {
-      const result = payload.result;
-      if (!state.knowledgeCard || !isObject(result) || result.card_id !== state.knowledgeCard.card.id) return state;
-      const knowledge = state.activeSession?.knowledge ?? emptySessionKnowledge();
-      return {
-        ...state,
-        knowledge: isObject(result.summary) ? result.summary : state.knowledge,
-        knowledgeCard: { ...state.knowledgeCard, status: "answered", result },
-        activeSession: state.activeSession && { ...state.activeSession, knowledge: { ...knowledge, answers: [...knowledge.answers, { card_id: result.card_id, correct: result.correct === true }] } },
-      };
-    }
-    case "KNOWLEDGE_ANSWER_FAILED":
-      return state.knowledgeCard ? { ...state, knowledgeCard: { ...state.knowledgeCard, status: "open", error: String(payload.message ?? "Die Antwort konnte nicht gespeichert werden.") } } : state;
-    case "KNOWLEDGE_HIDE_FOR_SESSION":
-      return state.activeSession ? { ...state, knowledgeCard: null, activeSession: { ...state.activeSession, knowledge: { ...(state.activeSession.knowledge ?? emptySessionKnowledge()), hidden: true } } } : state;
+      return { ...state, activeSession: null, restTimer: { ...emptyRestTimer } };
     case "DISMISS_WORKOUT_SUMMARY":
       return { ...state, lastWorkoutSummary: null };
     default:
@@ -381,20 +345,11 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   restTimer.totalSec = Math.max(restTimer.remainingSec, restTimer.totalSec);
   return {
     ...base,
-    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", knowledge: hydrateSessionKnowledge(session.knowledge), exercises },
+    activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", exercises },
     restTimer,
   };
 }
 
-/** Gezeigte und beantwortete Karten eines laufenden Trainings – aus dem Speicher nur geprüft übernommen. */
-function hydrateSessionKnowledge(value) {
-  if (!isObject(value)) return emptySessionKnowledge();
-  const ids = (list) => (Array.isArray(list) ? list.filter(isId).map(Number).slice(-50) : []);
-  const answers = Array.isArray(value.answers)
-    ? value.answers.filter((answer) => isObject(answer) && isId(answer.card_id)).slice(0, 50).map((answer) => ({ card_id: Number(answer.card_id), correct: answer.correct === true }))
-    : [];
-  return { shown: ids(value.shown), answers, hidden: value.hidden === true };
-}
 
 /** Die Progression berechnet allein der Server; er erwartet abgeschlossene Sätze in snake_case. */
 export function serializeWorkoutSession(session) {

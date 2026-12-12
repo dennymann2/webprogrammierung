@@ -19,7 +19,7 @@ export const muscleNames = {
   Arms: "Arme",
   Core: "Bauch",
 };
-// Pausenwissen: Themen und Quellenarten, wie sie in Karten und Statistik erscheinen.
+// Themen und Quellenarten im Wissensbereich.
 export const knowledgeTopicNames = {
   progression: "Progression",
   hypertrophy: "Muskelaufbau",

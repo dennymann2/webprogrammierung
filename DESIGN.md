@@ -1,8 +1,8 @@
 # Gainmaster Instrument — Design System
 
-Gainmaster is a strength-training log that also grows your knowledge: physical gains and training science side by side. It looks and behaves like a **training instrument**: a sports watch, a lab readout, a piece of gym hardware. It is not a lifestyle app and not a dashboard template. Every screen exists to show one number you need right now, and to log the next one with the fewest taps. Rest periods are idle time, so that is where learning happens.
+Gainmaster pairs a strength log with a searchable training library. Rest periods are reserved for the timer.
 
-**Wordmark:** lowercase `gain` (weight 750, `text-max`) + `master` (weight 450, `text-secondary`) in Saira semi width, followed by a 6px amber square (`--li-wordmark-mark-size`). Body and mind in one word; the square is the logo's only signal color.
+**2026-12 redesign.** The app shell, home screen, model viewer and knowledge library use `src/forge.css`. This layer supersedes the original visual rules below. The wordmark combines three orange slashes and uppercase italicized Barlow Condensed. The signal is orange (#ff6028). Titles use Barlow Condensed, navigation uses DM Sans and readouts retain Saira. Shallow corner radii, studio lighting and grid backgrounds frame interactive models. The original component catalogue at /system documents the base controls.
 
 This document is the contract for every UI change. If a value or pattern is not here, it does not exist yet: add it here first, then use it.
 
@@ -169,7 +169,7 @@ Allowed: segments filling one by one, the dial sweeping, a row background changi
 
 ### 2.7 Layout and grid
 
-- Desktop (≥ 900px): fixed sidebar `232px`, content max `1200px`, 12 columns, 24px gutter.
+- Desktop (≥ 900px): horizontal navigation above centered content up to 1220px wide.
 - Mobile (< 900px): 4 columns, 16px gutter, bottom tab bar `64px`, no sidebar.
 - Content aligns to the left edge of the grid. No centered hero blocks, no centered empty states.
 - Asymmetric splits are preferred: 8/4 or 7/5 columns. Avoid 6/6 and avoid identical tiles in a row.
@@ -266,14 +266,13 @@ Grouped like SBB Lyne. Every component lists anatomy, variants, states and rules
 
 ### Knowledge
 
-**Answer** `.li-answer`: one full-width row per answer option, `control-height`, 1px line, left-aligned text. One tap answers; there is no submit button. States after answering: `hit` (correct option: green line and tint), `miss` (the chosen wrong option: red line and tint), `dim` (the rest). **Never amber**: the amber fill stays with "Satz loggen".
-**Knowledge card** `RestKnowledgeCard`: a panel (no signal line) with label "WISSEN · THEMA", a 5-segment level meter on the right, the question in `title-s`, the answers, and after answering a "RICHTIG"/"FALSCH" label (text plus color), the explanation, "QUELLE · Art · Zitat" and "Stufe 3 von 5 · wieder fällig Mo 14.12.".
+The knowledge page offers text search, topic filters and expandable articles with source type, citation and optional 3D exercise view.
 
 ### Navigation
 
-**Nav item** `.li-nav-item`: icon + label. Current page: `bg-raised`, max text, and a 6px amber square in front.
+**Nav item** `.li-nav-item`: icon and label with an orange underline on the current page.
 **Tabs** `.li-tabs` / `.li-tab`: text tabs with a 2px amber underline on the selected one. No pill backgrounds, no "API" badges in tabs.
-**Bottom tab bar** (mobile, < 900px): 5 items, icon + label, solid `bg-panel` with a top line. Current item in max text with a 2px amber line on the tab's top edge.
+**Bottom tab bar** (mobile, < 900px): 6 items, icon + label, solid `bg-panel` with a top line. Current item in max text with a 2px amber line on the tab's top edge.
 **Live bar** `.li-livebar`: while a training runs, every other page shows one bar (name, duration, rest, "Zum Training") with an amber line. It is the only place outside the training page that shows the running time.
 
 ---
@@ -301,11 +300,9 @@ Grouped like SBB Lyne. Every component lists anatomy, variants, states and rules
 ### Progression
 - The next planned weight shows its change as a delta readout: `+2,5 kg` in green, `−10 %` deload in red, `±0` in tertiary.
 
-### Pausenwissen (learning in the rest)
-- Every rest that starts loads one card (`GET /api/knowledge/next`), chosen for the exercise just trained; after a missed set, cards marked `trigger: fail` are preferred. At most 5 cards count per training.
-- The card sits under the console (side column ≥ 1100px, after the console on mobile). An unanswered card stays until it is answered; an answered card is replaced at the next rest. "Für dieses Training ausblenden" hides cards until the training ends.
-- The server grades the answer and only then reveals the right option, the explanation and the source. Leitner boxes 1–5: right moves one box up (next review after 1, 2, 4, 8, 16 days), wrong goes back to box 1 (due tomorrow). Box 5 = "sicher".
-- Knowledge progress is shown like strength progress: a readout ("12 / 40 Karten sicher") and segments (green = sicher, white = in Wiederholung, off = neu). No XP, no streaks, no levels as badges.
+### Wissen
+- Load the article list on demand through GET /api/knowledge/library. The workout never requests a quiz.
+- Exercise previews open a dialog with rotation, playback, manual scrubbing and a static fallback.
 
 ### Empty state
 - Left-aligned. Title names the space, one sentence says what will appear, one button. "Noch keine Trainings · Nach dem ersten Training stehen hier Volumen und Rekorde. · Training starten".
@@ -325,7 +322,8 @@ Grouped like SBB Lyne. Every component lists anatomy, variants, states and rules
 
 | Screen | Density | Leading readout | Structure |
 | --- | --- | --- | --- |
-| Heute (Startseite) | dense | Next training and its weights | Title = date, one sentence of purpose. 8 cols: next training panel (`--signal`) with exercise rows and the primary button. 4 cols: week (count, 7-day segments, week volume), Wissensstand (sicher / total, segments). Full width: "So funktioniert Gainmaster" with three live demos (set cell, progression rule, knowledge card) and the tools; Rekorde rows |
+| Heute | dense | Next training | Interactive barbell, routine, start action, exercises and daily volume |
+| Wissen | dense | Training science | Searchable articles and sources |
 | Training (aktiv) | glance | Weight of the current set (`numeric-hero`) | Title + duration, progress segments. ≥ 1100px: exercise panels left, sticky 380px column right (console, Volumen/Geschafft, finish/discard). Below: console first, then exercises. Rest timer fixed at the bottom |
 | Programme | dense | — | Tabs (Programme / Übungen / Wger / Generator), program as panel, workouts as rows inside, no nested cards |
 | Verlauf | dense | Trainings this month | Activity grid (squares), then a table of sessions |
@@ -371,9 +369,7 @@ Glossary (use exactly these words):
 | Wdh. | Repetitions | Reps, Wiederholungen in tight spaces |
 | Arbeitsgewicht | Planned weight for work sets | Zielgewicht, Gewicht (ambiguous) |
 | Rekord / PR | Personal record | Bestleistung |
-| Karte | One knowledge card | Flashcard, Quizfrage |
-| Pausenwissen | The learning feature | Quiz, Lernmodus |
-| Wissensstand | Knowledge progress | Score, XP |
+| Wissen | Training library | Pausenwissen |
 | Stufe 1–5 | Leitner box of a card | Level |
 | fällig / sicher | Due for review / box 5 | gemeistert |
 | Quelle | Source of a card's claim | Referenz |
@@ -427,8 +423,7 @@ These come from the impeccable anti-pattern list plus what was actually found in
 - Font sizes below 11px, mixed font families, italic or serif display type
 - Centered empty states with a big icon
 - Gamified learning: XP, points, streak flames, "Level up", badges for cards, "Richtig!" with an exclamation mark
-- Cyan or amber for knowledge: cyan stays reserved for strength records, amber for the current action
-- A card's answer or explanation in the client before the user answered
+- Automatic knowledge questions during rest
 
 ---
 
@@ -444,10 +439,10 @@ When asking Claude (or any agent) to build UI in this repo:
 
 Done (2026-10-26):
 
-1. **App shell** (`App.jsx`, `design/app-shell.css`): sidebar with wordmark, glossary nav labels, program block; mobile header and bottom tabs; live bar; toast; load and error states. Removed: footer, breadcrumb top bar, "DU" avatar, status pills, `ThemePicker` and `ThemeContext`. Legacy `--accent` is pinned to the signal amber, so unmigrated pages already use it.
+1. **App shell** (`App.jsx`, `design/app-shell.css`, `forge.css`): top navigation, mobile header and bottom tabs, live bar, toast, load and error states.
 2. **Training (aktiv)** (`ActiveWorkoutPage.jsx`, `training.css`, `components/workout/*`): glance console with `LOG_SET`, square set cells (`SetCell`, was `SetCircle`), exercise panels without chips or numbering, rest timer with dial, set inspector, plate and warm-up calculator, summary, confirm dialogs (`LiDialog`).
 
-3. **Heute** (`HomeDashboard.jsx`, `home.css`, migrated 2026-12-11 together with the rename to Gainmaster and Pausenwissen).
+3. **Heute** (`HomeDashboard.jsx`, `home.css`, `forge.css`) and **Wissen** (`KnowledgePage.jsx`).
 
 Still to do, in this order (delete legacy CSS as you go):
 

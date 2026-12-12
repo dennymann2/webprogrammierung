@@ -961,6 +961,19 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
     assert.equal(after.routines[after.next_routine_index].id, created.data.id);
   });
 
+  test("the knowledge library exposes sourced articles without requiring answers", async () => {
+    const { status, data } = await request("/knowledge/library");
+    assert.equal(status, 200);
+    assert.equal(data.length, 40);
+    assert.equal(new Set(data.map(item => item.topic)).size, 5);
+    assert.equal(data.filter(item => item.exercise_id).length, 8);
+    for (const item of data) {
+      assert.ok(item.question && item.explanation && item.source && item.source_type);
+      assert.equal(item.correct_index, undefined);
+      assert.equal(item.options_json, undefined);
+    }
+  });
+
   test("knowledge cards are seeded with a demo learning state and summarized in bootstrap", async () => {
     const { knowledge } = await bootstrap();
     assert.equal(knowledge.total, 40);

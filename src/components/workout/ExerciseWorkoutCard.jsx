@@ -1,3 +1,4 @@
+import { ExerciseView } from "../Model";
 import React from "react";
 import { Calculator, Flame, Plus } from "lucide-react";
 import { equipmentNames, muscleNames, time } from "../../lib";
@@ -32,6 +33,7 @@ export default function ExerciseWorkoutCard({ exercise, activeSetId, disabled = 
   return (
     <section className="li-panel li-training__exercise" aria-labelledby={headingId}>
       <header className="li-training__exercise-head">
+        <ExerciseView exercise={exercise} preview />
         <div>
           <h2 id={headingId} className="li-title-m">{exercise.name}</h2>
           <p className="li-body-s">{exercise.target_sets} × {reps} Wdh.{details && ` · ${details}`}</p>
