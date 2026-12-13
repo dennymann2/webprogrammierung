@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Gemeinsame Bedienelemente des Designsystems. Die aufrufenden
+ * Komponenten halten die ausgewählten Werte und verarbeiten Änderungen.
+ */
+
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import "./components.css";
@@ -5,11 +10,23 @@ import "./components.css";
 const kg = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
 const cx = (...parts) => parts.filter(Boolean).join(" ");
 
-/* Lucide icon with the system's stroke: 1.5px, square ends to match 0px corners. */
+/**
+ * Zeichnet ein dekoratives Lucide-Symbol mit einheitlicher Strichstärke.
+ * @param {!Object} props Symbolkomponente, Größe in Pixeln und weitere
+ *     SVG-Attribute.
+ * @return {!React.ReactElement}
+ */
 export function LiIcon({ icon: IconComponent, size = 20, ...props }) {
   return <IconComponent size={size} strokeWidth={1.5} strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true" {...props} />;
 }
 
+/**
+ * Bietet eine Schaltfläche mit optionalem Symbol. Bei reinen
+ * Symbolschaltflächen liefert der Aufrufer den zugänglichen Namen.
+ * @param {!Object} props Variante, Größe, Symbol, Inhalt und native
+ *     Button-Attribute.
+ * @return {!React.ReactElement}
+ */
 export function LiButton({ variant, size, block, icon, children, className, ...props }) {
   const iconOnly = icon && !children;
   return (
@@ -24,6 +41,12 @@ export function LiButton({ variant, size, block, icon, children, className, ...p
   );
 }
 
+/**
+ * Gruppiert Inhalte mit optionaler Überschrift und zugehöriger Aktion.
+ * @param {!Object} props Kopfzeile, Hervorhebung, Inhalt und
+ *     Abschnittsattribute.
+ * @return {!React.ReactElement}
+ */
 export function LiPanel({ label, title, action, signal, children, className, ...props }) {
   return (
     <section className={cx("li-panel", signal && "li-panel--signal", className)} {...props}>
@@ -38,11 +61,22 @@ export function LiPanel({ label, title, action, signal, children, className, ...
   );
 }
 
+/**
+ * Verwendet für kurze Beschriftungen das angegebene HTML-Element.
+ * @param {!Object} props Inhalt und optionaler Elementtyp, standardmäßig span.
+ * @return {!React.ReactElement}
+ */
 export function LiLabel({ children, as: Tag = "span", ...props }) {
   return <Tag className="li-label" {...props}>{children}</Tag>;
 }
 
-/* value is a number; formatted with German decimals. size: hero | xl | l | m | s */
+/**
+ * Formatiert Zahlen mit deutschem Dezimalkomma und lässt bereits formatierte
+ * Werte unverändert.
+ * @param {!Object} props Messwert, Einheit, Größenstufe und optionale
+ *     Trendangaben.
+ * @return {!React.ReactElement}
+ */
 export function LiReadout({ label, value, unit, size = "l", delta, trend, caption }) {
   return (
     <div className="li-readout">
@@ -57,7 +91,12 @@ export function LiReadout({ label, value, unit, size = "l", delta, trend, captio
   );
 }
 
-/* states: array of "off" | "on" | "active" | "hit" | "miss" */
+/**
+ * Fasst mehrere farbige Segmente für Hilfstechnologien zu einer beschrifteten
+ * Grafik zusammen.
+ * @param {!Object} props Zustände der Segmente und gemeinsame Textalternative.
+ * @return {!React.ReactElement}
+ */
 export function LiSegments({ states, label }) {
   return (
     <div className="li-segments" role="img" aria-label={label}>
@@ -66,7 +105,12 @@ export function LiSegments({ states, label }) {
   );
 }
 
-/* sets: [{ reps, state: "planned" | "active" | "hit" | "miss" | "skipped" }] */
+/**
+ * Stellt die Wiederholungen der Sätze als einzeln auswählbare Felder dar.
+ * @param {!Object} props Sätze mit Wiederholungszahl und Zustand sowie
+ *     optionale Auswahlfunktion für den nullbasierten Index.
+ * @return {!React.ReactElement}
+ */
 export function LiSetCells({ sets, onSelect }) {
   return (
     <div className="li-set-cells">
@@ -80,10 +124,20 @@ export function LiSetCells({ sets, onSelect }) {
 }
 const stateNames = { planned: "geplant", active: "aktuell", hit: "geschafft", miss: "verfehlt", skipped: "übersprungen" };
 
+/**
+ * Kennzeichnet einen kurzen Status innerhalb einer Textzeile.
+ * @param {!Object} props Darstellungsvariante und Beschriftung.
+ * @return {!React.ReactElement}
+ */
 export function LiTag({ variant, children }) {
   return <span className={cx("li-tag", variant && `li-tag--${variant}`)}>{children}</span>;
 }
 
+/**
+ * Meldet dringende Fehler als Alarm und allgemeine Hinweise als Status.
+ * @param {!Object} props Variante, Kurzbezeichnung und Meldung.
+ * @return {!React.ReactElement}
+ */
 export function LiAlert({ variant, label, children }) {
   return (
     <div className={cx("li-alert", variant && `li-alert--${variant}`)} role={variant === "danger" ? "alert" : "status"}>
@@ -93,9 +147,15 @@ export function LiAlert({ variant, label, children }) {
   );
 }
 
+/**
+ * Verändert einen angezeigten Zahlenwert in begrenzten Schritten.
+ * @param {!Object} props Bezeichnung, Wert, Einheit, Schrittweite, Grenzen und
+ *     Rückruf für den neuen Wert.
+ * @return {!React.ReactElement}
+ */
 export function LiStepper({ label, value, unit, step = 1, min = 0, max = Infinity, onChange }) {
   const format = (n) => kg.format(n);
-  // Round to 1/100 so repeated float steps never drift into values like 82.49999.
+  // Rundung auf Hundertstel verhindert Abweichungen nach vielen Schritten.
   const set = (next) => onChange(Math.min(max, Math.max(min, Math.round(next * 100) / 100)));
   return (
     <div className="li-field">
@@ -111,8 +171,12 @@ export function LiStepper({ label, value, unit, step = 1, min = 0, max = Infinit
   );
 }
 
-/* Nudge pair: − / + buttons for a value that is shown elsewhere as a readout
-   (the current set's hero numbers). Steps by `step`, clamped to min/max. */
+/**
+ * Erhöht oder verringert einen an anderer Stelle angezeigten Wert.
+ * @param {!Object} props Bezeichnung, Wert, Einheit, Schrittweite, Grenzen und
+ *     Änderungsfunktion.
+ * @return {!React.ReactElement}
+ */
 export function LiNudge({ label, unit, value, step, min = 0, max = Infinity, onChange }) {
   const amount = `${kg.format(step)}${unit ? ` ${unit}` : ""}`;
   const set = (next) => onChange(Math.min(max, Math.max(min, Math.round(next * 100) / 100)));
@@ -127,8 +191,13 @@ export function LiNudge({ label, unit, value, step, min = 0, max = Infinity, onC
   );
 }
 
-/* Rest timer dial. remaining and total in seconds. Without `center` it is a compact
-   indicator and the caller renders the time itself (and owns the timer semantics). */
+/**
+ * Visualisiert die verbleibende Pause. Ohne mittige Zeitanzeige übernimmt der
+ * Aufrufer die zugängliche Zeitansage.
+ * @param {!Object} props Restzeit und Gesamtdauer in Sekunden, Größe,
+ *     Strichstärke und Anzeigezustand.
+ * @return {!React.ReactElement}
+ */
 export function LiDial({ remaining, total, size = 200, stroke = 6, center = true, done = false }) {
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
@@ -150,7 +219,13 @@ export function LiDial({ remaining, total, size = 200, stroke = 6, center = true
   );
 }
 
-/* Native <dialog> with focus restore and Escape handling; square, raised, no shadow. */
+/**
+ * Öffnet einen modalen Dialog und stellt beim Entfernen den vorherigen Fokus
+ * wieder her. Escape und Klicks auf den Hintergrund lösen onClose aus.
+ * @param {!Object} props Titel, Breitenvariante, Inhalt und Aktion zum
+ *     Schließen.
+ * @return {!React.ReactElement}
+ */
 export function LiDialog({ title, wide, onClose, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
@@ -182,7 +257,12 @@ export function LiDialog({ title, wide, onClose, children }) {
   );
 }
 
-/* One-of-n choice. options: [{ value, label, disabled?, ariaLabel? }] */
+/**
+ * Meldet den Wert der ausgewählten Option an den Aufrufer.
+ * @param {!Object} props Gruppenbeschriftung, Optionen mit Wert und Text,
+ *     Auswahl, Änderungsfunktion und Breitenvariante.
+ * @return {!React.ReactElement}
+ */
 export function LiChoice({ legend, options, value, onChange, fill }) {
   return (
     <fieldset className="li-field">
@@ -198,6 +278,13 @@ export function LiChoice({ legend, options, value, onChange, fill }) {
   );
 }
 
+/**
+ * Kennzeichnet die aktive Registerkarte und meldet den gewählten Wert an die
+ * übergeordnete Ansicht.
+ * @param {!Object} props Registerkarten, aktuelle Auswahl, Änderungsfunktion
+ *     und zugängliche Beschriftung.
+ * @return {!React.ReactElement}
+ */
 export function LiTabs({ tabs, value, onChange, label }) {
   return (
     <div className="li-tabs" role="tablist" aria-label={label}>

@@ -14,7 +14,7 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 
 const DesignSystemPage = React.lazy(() => import("./design/DesignSystemPage"));
 
-// Labels follow the glossary in DESIGN.md §6.
+// Die Bezeichnungen folgen dem Glossar in Abschnitt 6 von DESIGN.md.
 const navigation = [
   { to: "/", name: "Heute", icon: House, end: true },
   { to: "/workout", name: "Training", icon: Dumbbell },
@@ -32,6 +32,11 @@ function Today() {
   return <time className="today"><CalendarDays size={16} />{new Date().toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</time>;
 }
 
+/**
+ * Verknüpft die Seiten mit der Navigation und zeigt laufende Trainings auch
+ * außerhalb der Trainingsseite an.
+ * @return {!React.ReactElement}
+ */
 export default function App() {
   const { programs, exercises, history, activeSession, loading, error, storageError, refresh, dispatch } = useWorkout();
   const [toast, setToast] = useState("");
@@ -54,7 +59,7 @@ export default function App() {
     navigate("/workout");
   }, [dispatch, navigate]);
   const shared = { data: { programs, exercises, workouts: history }, refresh, notify, startWorkout, activeWorkout: activeSession };
-  // The design system reference renders outside the shell so nothing leaks in.
+  // Die Komponentenübersicht hat eine eigene Ansicht ohne App-Navigation.
   if (location.pathname === "/system") return <React.Suspense fallback={null}><DesignSystemPage /></React.Suspense>;
   const retry = () => refresh().catch(() => {});
   return (

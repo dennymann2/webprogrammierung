@@ -1,10 +1,8 @@
-/*
-  Gainmaster Instrument — text styles and component classes.
-  Reads only semantic and component tokens from tokens.css. No raw hex, px sizes only via tokens.
-  Naming: .li-{component}, .li-{component}__{part}, .li-{component}--{variant}, state via [aria-*] / [data-state].
-*/
+/* Gemeinsame Komponenten des Designsystems. Die Klasse .li-{component}
+   bezeichnet die Komponente, __{part} ein Unterelement und --{variant}
+   eine Variante. Zustände stehen in aria- und data-Attributen. */
 
-/* ───────── Root ───────── */
+/* Grundregeln */
 .li-root {
   font-family: var(--li-font-family);
   font-size: var(--li-type-body-size);
@@ -15,13 +13,13 @@
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-/* Neutralize legacy element styles (styles.css) inside system-owned trees. */
+/* Vererbte Schriftwerte innerhalb des Designsystems beibehalten. */
 .li-root :where(h1, h2, h3, h4, p, button, input, select, textarea) {
   font-family: inherit;
   letter-spacing: normal;
 }
-/* Legacy styles.css dims every disabled button to 45 %. System components style
-   their own disabled state (and answered knowledge cards must stay readable). */
+/* Die globale Regel reduziert die Deckkraft gesperrter Schaltflächen.
+   Hier steuert jede Komponente die Lesbarkeit ihres gesperrten Zustands. */
 .li-root :where(button:disabled) {
   opacity: 1;
 }
@@ -30,7 +28,7 @@
   box-shadow: var(--li-focus-ring);
 }
 
-/* ───────── Text styles ───────── */
+/* Schriftstile */
 .li-numeric-hero,
 .li-numeric-xl,
 .li-numeric-l,
@@ -68,7 +66,7 @@
   margin-left: var(--li-space-2);
 }
 
-/* ───────── Action: Button ───────── */
+/* Schaltflächen */
 .li-button {
   display: inline-flex;
   align-items: center;
@@ -103,7 +101,7 @@
 .li-button:disabled { color: var(--li-color-text-disabled); border-color: var(--li-color-line); background: transparent; cursor: not-allowed; }
 .li-button--icon { padding: 0; width: var(--li-control-height); }
 
-/* ───────── Container: Panel, list rows ───────── */
+/* Abschnitte und Listenzeilen */
 .li-panel {
   background: var(--li-color-bg-panel);
   border: var(--li-border-width) solid var(--li-color-line);
@@ -130,7 +128,7 @@
 }
 .li-row[data-state="active"] { background: var(--li-color-signal-tint); padding-inline: var(--li-space-4); margin-inline: calc(var(--li-space-4) * -1); }
 
-/* ───────── Display: Readout, segments, set cells, dial ───────── */
+/* Messwerte, Segmente, Satzzellen und Timer */
 .li-readout { display: flex; flex-direction: column; gap: var(--li-space-2); }
 .li-readout__value { display: flex; align-items: baseline; }
 .li-readout__delta { font-size: var(--li-type-body-s-size); font-weight: 600; font-stretch: var(--li-width-semi); }
@@ -177,7 +175,7 @@
 .li-dial__center { position: absolute; display: grid; justify-items: center; gap: var(--li-space-1); }
 .li-dial[data-state="done"] .li-dial__value { stroke: var(--li-color-text-max); }
 
-/* ───────── Indicator: Tag, alert, toast ───────── */
+/* Markierungen, Hinweise und Kurzmeldungen */
 .li-tag {
   display: inline-flex;
   align-items: center;
@@ -219,9 +217,9 @@
   font-stretch: var(--li-width-semi);
 }
 
-/* ───────── Form: field, input, stepper ───────── */
+/* Formularfelder und Schrittregler */
 .li-field { display: grid; gap: var(--li-space-3); }
-/* A floated legend becomes an ordinary grid item, so it spaces like a field label. */
+/* Mit float wird die Legende wie die übrigen Feldbeschriftungen im Raster angeordnet. */
 fieldset.li-field { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset.li-field > legend { float: left; padding: 0; }
 .li-field__hint { font-size: var(--li-type-body-s-size); color: var(--li-color-text-tertiary); }
@@ -259,7 +257,7 @@ fieldset.li-field > legend { float: left; padding: 0; }
 .li-nudge { display: grid; grid-template-columns: 1fr 1fr; gap: var(--li-space-2); }
 .li-stepper__value { display: grid; place-items: center; border-inline: var(--li-border-width) solid var(--li-color-line); padding: var(--li-space-3) var(--li-space-3); white-space: nowrap; }
 
-/* Choice group: one-of-n buttons (set type, RPE, bar weight). Selected = signal line, max text. */
+/* Einzelauswahl für Satzart, Anstrengung und Stangengewicht */
 .li-choice { display: flex; flex-wrap: wrap; gap: var(--li-space-2); margin: 0; padding: 0; border: 0; }
 .li-choice__option {
   min-height: var(--li-control-height);
@@ -279,9 +277,9 @@ fieldset.li-field > legend { float: left; padding: 0; }
 .li-choice__option:disabled { color: var(--li-color-text-disabled); border-color: var(--li-color-line); background: transparent; cursor: not-allowed; }
 .li-choice--fill .li-choice__option { flex: 1; }
 
-/* ───────── Container: Dialog ───────── */
+/* Dialoge */
 .li-dialog {
-  margin: auto; /* Tailwind preflight zeroes margins, which un-centers native dialogs. */
+  margin: auto; /* Automatische Ränder zentrieren den Dialog trotz Tailwind Preflight. */
   width: min(560px, calc(100vw - 2 * var(--li-layout-gutter-mobile)));
   max-height: calc(100dvh - 2 * var(--li-space-6));
   padding: 0;
@@ -307,7 +305,7 @@ fieldset.li-field > legend { float: left; padding: 0; }
 .li-dialog__body { display: grid; gap: var(--li-space-6); padding: var(--li-space-6); }
 .li-dialog__actions { display: grid; gap: var(--li-space-3); }
 
-/* ───────── Navigation: tabs, nav item ───────── */
+/* Registerkarten und Navigationselemente */
 .li-tabs { display: flex; gap: var(--li-space-6); border-bottom: var(--li-border-width) solid var(--li-color-line); overflow-x: auto; overflow-y: hidden; }
 .li-tab {
   position: relative;
@@ -339,7 +337,7 @@ fieldset.li-field > legend { float: left; padding: 0; }
 .li-nav-item[aria-current="page"] { color: var(--li-color-text-max); background: var(--li-color-bg-raised); }
 .li-nav-item[aria-current="page"]::before { content: ""; width: 6px; height: 6px; background: var(--li-color-signal); margin-left: calc(var(--li-space-4) * -1 + var(--li-space-2)); margin-right: calc(var(--li-space-1) * -1); }
 
-/* ───────── Data: table ───────── */
+/* Tabellen */
 .li-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .li-table th {
   text-align: left;
@@ -356,5 +354,5 @@ fieldset.li-field > legend { float: left; padding: 0; }
 .li-table [data-align="end"] { text-align: right; padding-right: 0; }
 .li-table tbody tr:hover { background: var(--li-color-bg-panel); }
 
-/* ───────── Empty state ───────── */
+/* Ansicht ohne Einträge */
 .li-empty { display: grid; gap: var(--li-space-4); justify-items: start; padding: var(--li-space-7) 0; max-width: 44ch; }

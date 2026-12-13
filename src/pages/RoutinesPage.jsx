@@ -14,9 +14,15 @@ const TABS = [
   { id: "ai", label: "KI-Generator", short: "KI", icon: Bot, external: true },
 ];
 
+/**
+ * Wählt über die URL zwischen Programmen, Katalog, Suche und Generator.
+ * @param {!Object} props Gemeinsame Trainingsdaten und Aktionen der
+ *     Unterseiten.
+ * @return {!React.ReactElement}
+ */
 export default function RoutinesPage(props) {
   const [params, setParams] = useSearchParams();
-  // Older links used ?tool=ai for the generator modal.
+  // Ältere Links öffnen den Generator über den Parameter „tool“.
   const legacyAi = params.get("tool") === "ai";
   const tab = legacyAi ? "ai" : TABS.some((item) => item.id === params.get("tab")) ? params.get("tab") : "programs";
   const select = (id) => {

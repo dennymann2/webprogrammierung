@@ -1,4 +1,4 @@
-/* Heute (Startseite) im Instrument-System. 8/4-Raster nach DESIGN.md §5. Tokens only. */
+/* Die Startseite teilt die zwölf Spalten im Verhältnis 8 zu 4 auf. */
 .li-home { display: grid; gap: var(--li-space-6); }
 .li-home__grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--li-space-6); align-items: start; }
 .li-home__link { color: var(--li-color-text-secondary); text-decoration: underline; text-underline-offset: 3px; }

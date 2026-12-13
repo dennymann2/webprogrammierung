@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { time } from "../lib";
 
-/** Minutes:seconds since `startedAt`. Ticks on its own so parents don't re-render every second. */
+/**
+ * Aktualisiert nur die Zeitanzeige im Sekundentakt. Maßgeblich ist die
+ * Startzeit, auch wenn der Browser das Intervall im Hintergrund drosselt.
+ * @param {{startedAt: string}} props Trainingsbeginn als ISO-Zeitstempel.
+ * @return {string} Verstrichene Minuten und Sekunden.
+ */
 export default function ElapsedTime({ startedAt }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

@@ -18,14 +18,21 @@ const toQuarterKg = (value) => Math.round(Number(value) * 4) / 4;
 const repsLabels = { pending: "offen", success: "geschafft", fail: "verfehlt" };
 const repsColors = { pending: "var(--li-color-text-tertiary)", success: "var(--li-color-hit)", fail: "var(--li-color-miss)" };
 
-/** Fine-tune a single set: weight in 1,25-kg steps, reps, set type and RPE. */
+/**
+ * Bearbeitet Gewicht, Wiederholungen, Satzart und empfundene Anstrengung (RPE)
+ * eines Satzes bis zur Bestätigung lokal.
+ * @param {!Object} props Übung, Satz, Satzindex und Aktionen zum Speichern,
+ *     Entfernen und Schließen.
+ * @return {!React.ReactElement}
+ */
 export default function SetInspectorModal({ exercise, set, index, onSave, onRemove, onClose }) {
   const [weight, setWeight] = useState(Number(set.weight) || 0);
   const [reps, setReps] = useState(set.completedReps);
   const [setType, setSetType] = useState(set.setType);
   const [rpe, setRpe] = useState(set.rpe);
   const workingCount = exercise.sets.filter((item) => item.setType !== "warmup").length;
-  // The routine prescribes a minimum number of working sets; those cannot become warm-ups or be removed.
+  // Löschen und Umwandeln in Aufwärmsätze müssen die Mindestzahl
+  // an Arbeitssätzen der Routine erhalten.
   const protectedSet = set.setType !== "warmup" && workingCount <= exercise.target_sets;
   const repsState = reps === null ? "pending" : reps >= set.targetReps ? "success" : "fail";
   const step = (delta) => setWeight((value) => clamp(toQuarterKg(Number(value) + delta), 0, 500));

@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Leitet lokale API-Aufrufe an Express weiter und schließt
+ * private Projektdateien von der Auslieferung durch den Entwicklungsserver
+ * aus.
+ */
+
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";

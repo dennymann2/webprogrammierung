@@ -7,7 +7,14 @@ import { validateName } from "../../utils/routineValidation";
 const SUGGESTIONS = ["Bench", "Curl", "Squat", "Row", "Deadlift", "Press"];
 const DEBOUNCE_MS = 300;
 
-/** Validate a Wger result against our catalog rules before it is sent to the server. */
+/**
+ * Prüft vor dem Import die Zuordnung von Muskelgruppe und Gerät sowie den
+ * Namen auf Gültigkeit und Duplikate.
+ * @param {!Object} exercise Normalisierter Suchtreffer.
+ * @param {!Array<!Object>} catalog Vorhandene Übungen.
+ * @return {?string} Erste Fehlermeldung oder null für einen importierbaren
+ *     Treffer.
+ */
 function importErrors(exercise, catalog) {
   const nameError = validateName(exercise.name, { label: "Übungsname" });
   if (nameError) return nameError;
@@ -18,6 +25,13 @@ function importErrors(exercise, catalog) {
   return null;
 }
 
+/**
+ * Bündelt schnell aufeinanderfolgende Suchanfragen und ermöglicht die
+ * Übernahme einzelner Treffer in den lokalen Katalog.
+ * @param {!Object} props Katalogdaten und Aktionen für Aktualisierung und
+ *     Rückmeldungen.
+ * @return {!React.ReactElement}
+ */
 export default function WgerExplorer({ data, refresh, notify }) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -45,7 +59,7 @@ export default function WgerExplorer({ data, refresh, notify }) {
       setLoading(false);
       return undefined;
     }
-    // Stale responses for an older query must never replace newer results.
+    // Eine verspätete Antwort darf neuere Suchtreffer nicht überschreiben.
     let current = true;
     setLoading(true);
     setError(null);

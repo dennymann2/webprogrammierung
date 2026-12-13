@@ -4,7 +4,7 @@ import WorkoutSummaryModal from "../components/workout/WorkoutSummaryModal";
 import { LiAlert, LiButton, LiDial, LiIcon, LiLabel, LiNudge, LiPanel, LiReadout, LiSegments, LiSetCells, LiStepper, LiTabs, LiTag } from "./primitives";
 import "./system-page.css";
 
-/* Sample data in the shape the API returns after a saved training. */
+// Beispieldaten im Format der API-Antwort nach dem Trainingsabschluss.
 const sampleSummary = {
   workout: {
     routine_name: "Workout A",
@@ -87,7 +87,7 @@ const banned = [
   "Wählbare Akzentfarben",
 ];
 
-/* Reads token values from the live stylesheet so the page can't drift from tokens.css. */
+// Die Vorschau liest die aktuellen Werte direkt aus dem Stylesheet.
 function useTokenValues(names) {
   const ref = useRef(null);
   const [values, setValues] = useState({});
@@ -124,6 +124,11 @@ function Section({ id, title, intro, children }) {
   );
 }
 
+/**
+ * Zeigt die Gestaltungsregeln und interaktive Beispiele unabhängig vom
+ * Trainingszustand.
+ * @return {!React.ReactElement}
+ */
 export default function DesignSystemPage() {
   const [colorRef, colors] = useTokenValues(allColors);
   const [weight, setWeight] = useState(85);

@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Prüft API-Eingaben vor dem Schreiben in die Datenbank.
+ * Verschachtelte Feldpfade ordnen Fehler der jeweiligen Übung oder dem
+ * jeweiligen Satz zu.
+ */
+
+/** Zulässige Muskelgruppen entsprechend dem Datenbankschema. */
 export const MUSCLE_GROUPS = [
   "Chest",
   "Back",
@@ -23,6 +30,10 @@ export const INCREMENT_STEP_MESSAGE =
 export const DOUBLE_RANGE_MESSAGE =
   "Bei Double Progression muss die maximale Wiederholungszahl größer als das Minimum sein (z.B. 8 bis 12).";
 
+/**
+ * Vorgaben für neue Übungen. Die Schlüssel bestimmen auch die beim Anlegen
+ * einer Routine gespeicherten Konfigurationsfelder.
+ */
 export const ROUTINE_DEFAULTS = {
   target_sets: 3,
   target_reps_min: 8,
@@ -38,10 +49,11 @@ export const ROUTINE_DEFAULTS = {
 };
 
 /**
- * Entfernt HTML-Tags aus Freitext. Das Muster erlaubt kein „<“ innerhalb eines Tags
- * und braucht einen Buchstaben direkt nach „<“: So läuft es linear (keine
- * Laufzeit-Explosion bei Eingaben wie „<<<<…“) und lässt Text wie „a < b und c > d“
- * stehen. Echter XSS-Schutz ist Reacts Escaping; das hier ist Normalisierung.
+ * Entfernt einfache HTML-Tags aus Freitext. Ein weiteres öffnendes Zeichen
+ * beendet die Suche im aktuellen Tag und begrenzt den Aufwand bei langen
+ * Eingaben. Beim Anzeigen muss der Text weiterhin maskiert werden.
+ * @param {*} value Zu bereinigender Inhalt.
+ * @return {string} Text ohne die erkannten Tags.
  */
 export const stripTags = (value) =>
   String(value).replace(/<\/?[a-z][^<>]*>/gi, "");
@@ -49,8 +61,21 @@ export const stripTags = (value) =>
 const object = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 export const namePattern = /^[\p{L}\p{N}][\p{L}\p{N}\s'’().,&+\-/·–—]*$/u;
+
+/**
+ * Prüft eine numerische ID aus einem JSON-Objekt ohne Typumwandlung.
+ * @param {*} value Übermittelter Feldwert.
+ * @return {boolean} Ob der Wert eine positive, sicher darstellbare Ganzzahl
+ *     ist.
+ */
 export const positiveId = (value) =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/**
+ * Liest eine dezimale ID aus dem URL-Pfad oder der Abfrage.
+ * @param {string} value Ungeprüfte Ziffernfolge.
+ * @return {?number} Positive, sicher darstellbare ID oder null.
+ */
 export const routeId = (value) =>
   /^\d+$/.test(value || "") &&
   Number.isSafeInteger(Number(value)) &&
@@ -111,6 +136,14 @@ function enumValue(errors, field, value, options) {
     errors[field] = `Erlaubte Werte: ${options.join(", ")}.`;
 }
 
+/**
+ * Prüft die Stammdaten einer Übung. Für Langhanteln gilt ohne explizite Angabe
+ * ein Stangengewicht von 20 kg.
+ * @param {*} input Ungeprüfter JSON-Inhalt.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und
+ *     aufbereitete Werte. Nur bei leerem Fehlerobjekt dürfen die Daten
+ *     übernommen werden.
+ */
 export function validateExercise(input) {
   const errors = {};
   if (!object(input))
@@ -145,6 +178,15 @@ export function validateExercise(input) {
   };
 }
 
+/**
+ * Ergänzt fehlende Felder aus der gespeicherten Vorgabe und danach aus den
+ * Standardwerten. Prüft auch die Grenzen der gewählten Progression.
+ * @param {*} input Ungeprüfter JSON-Inhalt.
+ * @param {?Object=} existing Bisherige Vorgabe bei einer Teiländerung.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und
+ *     aufbereitete Werte. Nur bei leerem Fehlerobjekt dürfen die Daten
+ *     übernommen werden.
+ */
 export function validateRoutineExercise(input, existing = null) {
   const errors = {};
   if (!object(input))
@@ -192,12 +234,21 @@ export function validateRoutineExercise(input, existing = null) {
     data.progression_type,
     PROGRESSION_TYPES,
   );
-  // Failure streak is internal state; a form cannot reset or forge it.
+  // Nur der Trainingsabschluss darf den Fehlversuchszähler ändern.
   data.failure_streak = existing?.failure_streak ?? 0;
   return { errors, data };
 }
 
-/** New routines need a program; full updates (PUT) keep the existing one. */
+/**
+ * Prüft die Routine und ordnet Fehler dem Index der jeweiligen Übung zu. Beim
+ * Anlegen ist die Programm-ID erforderlich.
+ * @param {*} input Ungeprüfter JSON-Inhalt.
+ * @param {{requireProgram: (boolean|undefined)}=} options Beim Ersetzen bleibt
+ *     die Programmzuordnung erhalten.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und
+ *     aufbereitete Werte. Nur bei leerem Fehlerobjekt dürfen die Daten
+ *     übernommen werden.
+ */
 export function validateRoutine(input, { requireProgram = true } = {}) {
   const errors = {};
   if (!object(input))
@@ -237,6 +288,14 @@ export function validateRoutine(input, { requireProgram = true } = {}) {
   };
 }
 
+/**
+ * Prüft Zeitfenster und Sätze eines Trainings. Satznummern müssen pro Übung
+ * eindeutig sein. Den Abgleich mit der Routine übernimmt die Transaktion.
+ * @param {*} input Ungeprüfter JSON-Inhalt.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und
+ *     aufbereitete Werte. Nur bei leerem Fehlerobjekt dürfen die Daten
+ *     übernommen werden.
+ */
 export function validateWorkout(input) {
   const errors = {};
   if (!object(input))
@@ -327,13 +386,19 @@ export function validateWorkout(input) {
   };
 }
 
-// ───────── Pausenwissen ─────────
+// Die Quiz-API unterscheidet Bibliothek und Trainingspausen.
 const KNOWLEDGE_CONTEXT_VALUES = ["rest", "rest_fail", "library"];
 const REQUEST_ID_PATTERN = /^[a-zA-Z0-9_-]{8,100}$/;
 const REQUEST_ID_MESSAGE =
   "Die Anfrage-ID muss 8 bis 100 Buchstaben, Ziffern, Bindestriche oder Unterstriche enthalten.";
 
-/** Query von GET /api/knowledge/next. Alle Werte kommen als Strings an. */
+/**
+ * Liest Filter für die nächste Quizkarte und zerlegt die Liste der
+ * auszuschließenden Karten-IDs.
+ * @param {!Object} query Abfrageparameter aus Express.
+ * @return {{errors: !Object, data: !Object}} Feldfehler und normalisierte
+ *     Filter.
+ */
 export function validateKnowledgeQuery(query) {
   const errors = {};
   const context = query.context ?? "rest";
@@ -357,7 +422,14 @@ export function validateKnowledgeQuery(query) {
   return { errors, data: { context, exercise_id, exclude, workout_request_id } };
 }
 
-/** Body von POST /api/knowledge/cards/:id/answers. Ob `choice` zur Karte passt, prüft die Route. */
+/**
+ * Prüft die Form einer Quizantwort. Die Route prüft anschließend, ob die
+ * gewählte Option für diese Karte existiert.
+ * @param {*} input Ungeprüfter JSON-Inhalt.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und
+ *     aufbereitete Werte. Nur bei leerem Fehlerobjekt dürfen die Daten
+ *     übernommen werden.
+ */
 export function validateKnowledgeAnswer(input) {
   const errors = {};
   if (!object(input)) return { errors: { body: "Ein JSON-Objekt ist erforderlich." } };

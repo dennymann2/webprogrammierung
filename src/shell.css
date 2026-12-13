@@ -1,6 +1,5 @@
-/* Legacy appearance for pages not yet migrated to the Instrument system (see DESIGN.md §10).
-   The app shell itself lives in design/app-shell.css. The accent is no longer user-selectable:
-   legacy --accent is pinned to the system signal so old pages and new chrome agree. */
+/* Bindet die älteren Seitenvariablen an das gemeinsame Farbschema.
+   Die Navigation ist in design/app-shell.css definiert. */
 :root {
   --accent: var(--li-color-signal);
   --bg: var(--li-color-bg-canvas);
@@ -21,7 +20,7 @@
 }
 body { background: var(--bg); }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline-color: var(--accent); }
-/* Instrument controls never scale on press (DESIGN.md §2.6). */
+/* Bedienelemente behalten beim Drücken ihre Größe. */
 button:active:not(:disabled):not(.li-root *), .button:active { transform: scale(.98); }
 input[type="number"], .weight, .set-number, .elapsed-time strong, .rest-timer > strong, .stat-item strong, .summary-metrics strong, .set-table, .history-workout-metrics, .analytics-stat strong, .record-weight, .metric-value, .font-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tabular-nums { font-variant-numeric: tabular-nums; }

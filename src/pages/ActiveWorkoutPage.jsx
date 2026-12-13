@@ -19,7 +19,12 @@ const WEIGHT_STEP = 2.5;
 const isWorking = (set) => set.setType !== "warmup";
 const isRecorded = (set) => set.status !== "pending";
 
-/** First unlogged set in training order: the one the console is about. */
+/**
+ * Sucht in Trainingsreihenfolge den ersten noch offenen Satz.
+ * @param {!Array<!Object>} exercises Übungen der laufenden Sitzung.
+ * @return {?Object} Übung und Satz mit beiden Indizes oder null nach dem
+ *     letzten Satz.
+ */
 function findActiveSet(exercises) {
   for (const [exerciseIndex, exercise] of exercises.entries()) {
     const setIndex = exercise.sets.findIndex((set) => !isRecorded(set));
@@ -37,7 +42,12 @@ function setTitle(exercise, setIndex) {
   return `${kind}Satz ${position} von ${working.length}`;
 }
 
-/** Glance console: the current set as a hero readout, adjusted with steppers, logged in one tap. */
+/**
+ * Hält Gewicht und Wiederholungen bis zur Bestätigung lokal.
+ * @param {!Object} props Offener Satz, Eingabesperre und Rückruf zum
+ *     Protokollieren.
+ * @return {!React.ReactElement}
+ */
 function CurrentSet({ active, disabled, onLog }) {
   const { exercise, set } = active;
   const [weight, setWeight] = useState(Number(set.weight) || 0);
@@ -66,6 +76,11 @@ function errorText(error) {
   return Object.values(error.errors || { general: error.message }).join(" ");
 }
 
+/**
+ * Koordiniert die Satzeingabe, Pausen, Korrekturen und den Abschluss der
+ * laufenden Sitzung.
+ * @return {!React.ReactElement}
+ */
 export default function ActiveWorkoutPage() {
   const { activeSession, restTimer, lastWorkoutSummary, programs, dispatch, completeWorkout, isCompleting } = useWorkout();
   const [dialog, setDialog] = useState(null);

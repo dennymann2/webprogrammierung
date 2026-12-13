@@ -13,11 +13,12 @@ const MARGIN = { top: 18, right: 18, bottom: 30, left: 52 };
 const kg = (value) => `${number(value)} kg`;
 
 /**
- * Responsives SVG-Liniendiagramm ohne Chart-Bibliothek.
- * Die Breite wird per ResizeObserver gemessen und 1:1 als viewBox verwendet,
- * damit Schrift und Linien bei jeder Breite gleich groß bleiben (kein
- * Skalieren wie bei einer festen viewBox). Die x-Achse ist eine echte
- * Zeitachse: Längere Trainingspausen sind als größere Abstände sichtbar.
+ * Zeichnet Messpunkte im tatsächlichen zeitlichen Abstand. Die gemessene
+ * Containerbreite bestimmt die SVG-Koordinaten, damit Schrift und Linien beim
+ * Größenwechsel gleich groß bleiben.
+ * @param {{sessions: !Array<!Object>, exerciseName: string}} props
+ *     Chronologisch sortierte Messpunkte und Übungsname für die Beschriftung.
+ * @return {!React.ReactElement}
  */
 export default function ExerciseProgressChart({ sessions, exerciseName }) {
   const [metric, setMetric] = useState("estimated1RM");

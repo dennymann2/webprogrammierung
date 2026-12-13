@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft die Stufen, Fälligkeiten und Auswahl der Quizkarten zu
+ * vorgegebenen Zeitpunkten.
+ */
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyAnswer, dueAt, nextBox, pickCard, summarizeKnowledge } from "../server/knowledge.js";

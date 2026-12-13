@@ -15,6 +15,11 @@ const monthStart = (value) => {
 const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 const longDay = (key) => new Date(`${key}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+/**
+ * Zeigt den Trainingsverlauf mit Monatskalender. Tagesfilter und direkt
+ * ausgewähltes Training stammen aus der URL.
+ * @return {!React.ReactElement}
+ */
 export default function HistoryPage() {
   const { history } = useWorkout();
   const [searchParams, setSearchParams] = useSearchParams();

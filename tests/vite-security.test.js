@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft mit der aufgelösten Vite-Konfiguration, welche Dateien
+ * der Entwicklungsserver ausliefern darf.
+ */
+
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { test } from "node:test";

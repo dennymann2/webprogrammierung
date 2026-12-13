@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft die Eingabegrenzen des Routinenformulars und die
+ * Umwandlung der Formularwerte für die API.
+ */
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -64,7 +69,8 @@ test("double progression requires the maximum to exceed the minimum", () => {
   const double = { ...valid, progression_type: "double", target_reps_min: "12", target_reps_max: "12" };
   assert.equal(validateProgression(double).target_reps_max, DOUBLE_RANGE_MESSAGE);
   assert.equal(validateProgression({ ...double, target_reps_min: "8" }).target_reps_max, undefined);
-  // Linear progression may use a fixed target, but never min > max.
+  // Ein festes Ziel ist bei linearer Progression erlaubt, ein Minimum
+  // oberhalb des Maximums bleibt ungültig.
   assert.equal(validateProgression({ ...valid, target_reps_min: "6" }).target_reps_max.includes("Maximum"), true);
 });
 

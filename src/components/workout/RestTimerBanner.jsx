@@ -6,8 +6,11 @@ import { time } from "../../lib";
 const ADJUST_SEC = 15;
 
 /**
- * Fixed rest timer between sets. Stays visible after the countdown ends as a
- * "go" cue until the next set is logged or it is dismissed.
+ * Zeigt nach dem Countdown das Ende der Pause an, bis die Anzeige geschlossen
+ * oder der nächste Satz erfasst wird.
+ * @param {!Object} props Timer, Zeitkorrektur in Sekunden, Aktion zum
+ *     Überspringen und Eingabesperre.
+ * @return {?React.ReactElement}
  */
 export default function RestTimerBanner({ timer, onAdjust, onSkip, disabled = false }) {
   const finished = !timer.isRunning && timer.totalSec > 0;

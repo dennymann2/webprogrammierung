@@ -10,8 +10,11 @@ const SHAFT = 200;
 const PLATE_GAP = 2;
 
 /**
- * Side view of the loaded bar. Plates stack from the collar outwards on both sleeves.
- * Plate fills are the real competition plate colors (DESIGN.md §2.2, physical objects).
+ * Spiegelt die Scheibenfolge einer Seite auf beide Enden der Hantel. Die
+ * Scheibenfarben orientieren sich an den Wettkampffarben.
+ * @param {{plates: !Array<number>, barWeight: number}} props Scheibengewichte
+ *     von innen nach außen und Gewicht der Stange in kg.
+ * @return {!React.ReactElement}
  */
 export function BarbellGraphic({ plates, barWeight }) {
   const stack = plates.reduce((sum, plate) => sum + PLATE_STYLES[plate].width + PLATE_GAP, 0);
@@ -77,8 +80,11 @@ const shortPlates = (weight, bar) => {
 };
 
 /**
- * Two tools in one sheet: a greedy plate calculator with a drawn barbell and a
- * warm-up generator that can inject its sets into the running exercise.
+ * Berechnet die Scheibenbelegung oder eine Folge von Aufwärmsätzen. Im
+ * laufenden Training können die Sätze direkt übernommen werden.
+ * @param {!Object} props Startwerte in kg, Geräteart, gewählter Rechner,
+ *     Satzgrenzen sowie Aktionen zum Übernehmen und Schließen.
+ * @return {!React.ReactElement}
  */
 export default function GymCalculatorModal({
   exerciseName,

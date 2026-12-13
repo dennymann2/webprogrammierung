@@ -7,6 +7,12 @@ import RoutineExerciseModal from "../components/routines/RoutineExerciseModal";
 const reps = (exercise) =>
   exercise.target_reps_min === exercise.target_reps_max ? exercise.target_reps_min : `${exercise.target_reps_min}–${exercise.target_reps_max}`;
 
+/**
+ * Verwaltet die Programmwahl und die Trainingstage eines Programms.
+ * @param {!Object} props Programme, aktive Sitzung und Aktionen für Start,
+ *     Generator, Rückmeldungen und Aktualisierung.
+ * @return {!React.ReactElement}
+ */
 export default function Programs({ data, refresh, notify, startWorkout, activeWorkout, onOpenGenerator }) {
   const [modal, setModal] = useState(null);
   const [expanded, setExpanded] = useState(() => {

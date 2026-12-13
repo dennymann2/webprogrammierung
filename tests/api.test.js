@@ -1,13 +1,19 @@
+/**
+ * @fileoverview Prüft die HTTP-Schnittstelle mit einer eigenen
+ * SQLite-Datenbank. Die Umgebungsvariablen müssen vor dem ersten Import der
+ * Anwendung gesetzt sein.
+ */
+
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Each test run gets its own database; the development database is never touched.
+// Jeder Testlauf verwendet ein eigenes temporäres Verzeichnis.
 const testDirectory = await mkdtemp(join(tmpdir(), "gainmaster-tests-"));
 process.env.GAINMASTER_DB_PATH = join(testDirectory, "gainmaster.db");
-// An empty value also prevents dotenv from loading a real key during tests.
+// Der leere Eintrag verhindert, dass dotenv einen echten API-Schlüssel lädt.
 process.env.OPENAI_API_KEY = "";
 
 let server;
@@ -36,6 +42,14 @@ after(async () => {
   await rm(testDirectory, { recursive: true, force: true });
 });
 
+/**
+ * Sendet eine Anfrage an die Testinstanz und liest die JSON-Antwort.
+ * @param {string} path Pfad relativ zu /api.
+ * @param {string=} method HTTP-Methode, standardmäßig GET.
+ * @param {*=} body Optionaler JSON-Inhalt.
+ * @return {!Promise<{status: number, data: *}>} Statuscode und dekodierter
+ *     Inhalt.
+ */
 async function request(path, method = "GET", body) {
   const response = await fetch(`${baseUrl}/api${path}`, {
     method,
@@ -46,7 +60,11 @@ async function request(path, method = "GET", body) {
   return { status: response.status, data };
 }
 
-// DELETE answers 204 without a body, so it cannot go through request().
+/**
+ * Verarbeitet auch die leere Antwort eines erfolgreichen Löschvorgangs.
+ * @param {string} path Pfad der Ressource relativ zu /api.
+ * @return {!Promise<number>} HTTP-Statuscode ohne Auswertung des Inhalts.
+ */
 async function remove(path) {
   return (await fetch(`${baseUrl}/api${path}`, { method: "DELETE" })).status;
 }
@@ -75,6 +93,12 @@ async function patchConfig(id, values) {
   assert.equal(response.status, 200, JSON.stringify(response.data));
 }
 
+/**
+ * Setzt alle Übungen auf ein einheitliches Schema. Die abweichenden Werte des
+ * Testfalls gelten nur für die erste Übung.
+ * @param {!Object=} config Abweichende Vorgaben der ersten Übung.
+ * @return {!Promise<!Object>} Neu geladene Routine nach allen Änderungen.
+ */
 async function configureRoutine(config = {}) {
   const data = await bootstrap();
   const routine = activeProgram(data).routines[0];
@@ -95,6 +119,13 @@ async function configureRoutine(config = {}) {
   return activeProgram(updated).routines.find((item) => item.id === routine.id);
 }
 
+/**
+ * Erstellt ein vollständiges Trainingsprotokoll mit erreichten Satzzielen als
+ * Ausgangspunkt für einzelne Testfälle.
+ * @param {!Object} routine Trainingsvorgaben aus der Testdatenbank.
+ * @param {!Object=} overrides Abweichende Felder für den jeweiligen Test.
+ * @return {!Object} Anfragedaten für den Trainingsabschluss.
+ */
 function workoutPayload(routine, overrides = {}) {
   return {
     routine_id: routine.id,
@@ -619,7 +650,7 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
     assert.equal(after.programs.length, before.programs.length + 1);
     assert.equal(activeProgram(after).id, saved.data.program.id);
     assert.equal(activeProgram(after).routines.length, 3);
-    // Restore the original active program for the remaining tests.
+    // Das ursprünglich aktive Programm für die übrigen Tests wiederherstellen.
     await request(`/programs/${activeProgram(before).id}/activate`, "POST");
   });
 
@@ -684,7 +715,7 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
         (change) => change.exerciseName === "Squat" && change.newWeight === 102.5,
       ),
     );
-    // Different program: the Upper/Lower squat uses double progression and stays put.
+    // Die Kniebeuge im anderen Programm hat eine eigene Progression.
     const otherSquat = data.programs
       .find((program) => !program.is_active && program.name.includes("Upper/Lower"))
       .routines.flatMap((routine) => routine.exercises)
@@ -754,7 +785,7 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
         await request(`/routine-exercises/${id}`, "PATCH", { rest_success_sec }),
         "rest_success_sec",
       );
-    // Linear progression may use a fixed rep target.
+    // Bei linearer Progression ist ein festes Wiederholungsziel zulässig.
     await patchConfig(id, {
       progression_type: "linear",
       target_reps_min: 5,

@@ -1,4 +1,8 @@
-/** Mitgelieferte Lernkarten für „Wissen“. Jede Aussage ist mit ihrer Quelle belegt. */
+/**
+ * Mitgelieferte Fragen mit Quellen und Erklärungen. Der Abgleich beim Start
+ * verwendet den Slug als Schlüssel. Textkorrekturen behalten deshalb den
+ * bisherigen Slug bei.
+ */
 export const KNOWLEDGE_CARDS = Object.freeze([
   // ── Progression ────────────────────────────────────────────────────────
   {

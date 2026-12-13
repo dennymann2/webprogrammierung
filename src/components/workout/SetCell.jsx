@@ -3,12 +3,22 @@ import { formatKg } from "../../utils/workoutMath";
 
 const typeLabels = { working: "Arbeitssatz", warmup: "Aufwärmsatz", amrap: "AMRAP", dropset: "Dropset" };
 
-/** Glyph of an unlogged set: target reps, `8+` for AMRAP. */
+/**
+ * Kennzeichnet ein offenes Wiederholungsziel bei AMRAP mit einem Pluszeichen.
+ * @param {!Object} set Noch offener Satz.
+ * @return {(number|string)} Wiederholungsziel mit optionalem Pluszeichen.
+ */
 function pendingGlyph(set) {
   if (set.setType === "amrap") return `${set.targetReps}+`;
   return set.targetReps;
 }
 
+/**
+ * Unterscheidet eine fehlende Eingabe von einem erfassten Fehlversuch mit null
+ * Wiederholungen.
+ * @param {!Object} set Satz mit Ziel und tatsächlichen Wiederholungen.
+ * @return {string} Status pending, success oder fail.
+ */
 export function setState(set) {
   if (set.completedReps === null || set.completedReps === undefined) return "pending";
   return set.completedReps >= set.targetReps ? "success" : "fail";
@@ -17,8 +27,11 @@ export function setState(set) {
 const cellStates = { pending: "planned", success: "hit", fail: "miss" };
 
 /**
- * One set as a square cell. Tapping cycles pending → target reps → one rep
- * less … → 0 → pending; the weight below opens the set inspector.
+ * Trennt das Erfassen der Wiederholungen vom Bearbeiten des Gewichts. Die
+ * Satzzelle meldet einen Tipp, die Gewichtsangabe öffnet die Details.
+ * @param {!Object} props Satzdaten, Markierung, Beschriftung, Eingabesperre
+ *     und Aktionen für die beiden Schaltflächen.
+ * @return {!React.ReactElement}
  */
 export function SetCell({ set, active = false, onTap, onInspect, label = "Satz", disabled = false }) {
   const state = setState(set);

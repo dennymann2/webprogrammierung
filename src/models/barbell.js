@@ -1,6 +1,6 @@
 import * as T from "three";
 
-// All radii and depths relative to a 450 mm bumper plate.
+// Radien und Tiefen orientieren sich an einer Scheibe mit 450 mm Durchmesser.
 function texture(size, draw) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -42,6 +42,13 @@ function face() {
   });
 }
 
+/**
+ * Baut die Langhantel der Startseite auf. Beschriftung und Spiegelungen
+ * entstehen lokal aus Canvas-Texturen.
+ * @param {!T.Scene} scene Zielszene der Hantel.
+ * @return {function(number, number): !T.Euler} Setzt die Drehung und Neigung
+ *     im Bogenmaß relativ zur Ausgangsansicht.
+ */
 export function barbell(scene) {
   const group = new T.Group();
   scene.add(group);

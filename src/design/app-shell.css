@@ -1,4 +1,4 @@
-/* App shell: header, mobile header, bottom tabs, live bar, toast. Tokens only. */
+/* Navigation und seitenübergreifende Statusanzeigen. */
 .li-shell { min-height: 100dvh; }
 
 .li-shell__skip {
@@ -13,11 +13,11 @@
 }
 .li-shell__skip:focus { top: var(--li-space-4); }
 
-/* Desktop navigation */
+/* Navigation auf großen Bildschirmen */
 .li-shell__top { display:flex; }
 .li-shell__nav { display:flex; }
 
-/* Main column */
+/* Hauptspalte */
 .li-shell__main {
   margin-left: var(--li-layout-sidebar);
   padding: var(--li-space-8) var(--li-layout-gutter) var(--li-space-9);
@@ -28,11 +28,11 @@
 .li-shell--live .li-shell__main { padding-bottom: calc(var(--li-space-10) + var(--li-space-8)); }
 .li-shell__state { display: grid; gap: var(--li-space-5); justify-items: start; max-width: 64ch; }
 
-/* Mobile header and tabs: hidden on desktop */
+/* Kopfzeile und untere Navigation für kleine Bildschirme */
 .li-shell__mobilebar,
 .li-shell__tabs { display: none; }
 
-/* Live bar: a running training seen from another page */
+/* Rückweg zum laufenden Training von anderen Seiten */
 .li-livebar {
   position: fixed;
   z-index: 35;
@@ -51,7 +51,7 @@
 .li-livebar__name .li-title-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .li-livebar__rest .li-numeric-m { color: var(--li-color-signal); }
 
-/* Toast */
+/* Kurzmeldung */
 .li-shell__toast {
   position: fixed;
   z-index: 60;

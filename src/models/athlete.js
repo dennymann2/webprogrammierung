@@ -4,7 +4,16 @@ const vec = (x, y, z) => new T.Vector3(x, y, z);
 const up = vec(0,1,0);
 const offset = (v,x,y,z) => v.clone().add(vec(x,y,z));
 
-// Solve a two-link limb between its endpoints. The pole selects the bend direction.
+/**
+ * Berechnet Knie oder Ellenbogen aus den Endpunkten und den Längen der beiden
+ * Gliedmaßenabschnitte. Der Richtungsvektor legt die Beugeseite fest.
+ * @param {!T.Vector3} start Schulter oder Hüfte.
+ * @param {!T.Vector3} end Hand oder Fußgelenk.
+ * @param {!T.Vector3} pole Hilfsvektor, der bei der Projektion verändert wird.
+ * @param {number} a Länge des oberen Abschnitts.
+ * @param {number} b Länge des unteren Abschnitts.
+ * @return {!T.Vector3} Gelenkposition in Modellkoordinaten.
+ */
 function joint(start, end, pole, a, b) {
   const axis = end.clone().sub(start);
   const d = Math.max(.001, axis.length());
@@ -15,6 +24,14 @@ function joint(start, end, pole, a, b) {
   return start.clone().addScaledVector(axis, along).addScaledVector(normal, height);
 }
 
+/**
+ * Fügt die Figur und die zur Übung gehörenden Geräte in die Szene ein.
+ * @param {!T.Scene} scene Zielszene der Übungsansicht.
+ * @param {string} name Übungsname aus dem Katalog.
+ * @return {function(number, number, number): void} Aktualisiert die Pose für
+ *     Drehung und Neigung im Bogenmaß und eine Bewegungsphase zwischen 0 und
+ *     1.
+ */
 export function athlete(scene, name) {
   const body = new T.Group();
   scene.add(body);
@@ -31,7 +48,7 @@ export function athlete(scene, name) {
   const box = new T.BoxGeometry();
   const meshes = [];
   let index;
-  // Geometry is shared and poses reuse the same meshes each frame.
+  // Alle Posen verwenden dieselben Geometrien und Meshes erneut.
   function part(geometry, mat, position, x,y,z, pitch = 0) {
     if (!meshes[index]) {
       meshes[index] = new T.Mesh(geometry, mat);
@@ -143,7 +160,7 @@ export function athlete(scene, name) {
     body.rotation.order = "YXZ";
     body.rotation.set(0, (row || pull || cable ? 2.32 : bench || incline ? 1.12 : lateral ? .28 : .81) + yaw,0);
     body.rotateOnWorldAxis(vec(1,0,0),tilt);
-    // Pivot the camera interaction around the torso, not the feet.
+    // Die Ansicht dreht sich um den Oberkörper, damit die Figur im Bild bleibt.
     body.position.y += 1 - Math.cos(tilt);
     body.position.z = -Math.sin(tilt);
   };

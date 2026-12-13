@@ -1,9 +1,6 @@
 /**
- * Reine Gym-Arithmetik für Scheibenrechner, Warm-up-Generator und Auswertungen.
- *
- * Die Funktionen haben keine Seiteneffekte und kennen weder React noch den
- * Server. Dadurch lassen sie sich direkt mit `node --test` prüfen
- * (tests/workout-math.test.js) und überall wiederverwenden.
+ * @fileoverview Berechnet Scheibenbelegung, Aufwärmsätze und Kraftwerte. Alle
+ * Gewichte sind in Kilogramm angegeben.
  */
 
 /** Verfügbare Hantelscheiben in kg, absteigend – Grundlage für den Greedy-Algorithmus. */
@@ -33,10 +30,12 @@ const QUARTER = 4;
 const toQuarters = (kg) => Math.round(Number(kg) * QUARTER);
 
 /**
- * Geschätztes 1RM nach Epley: round(w · (1 + r / 30)).
- * Gerundet auf ganze kg, weil die Formel nur eine Schätzung ist und
- * Nachkommastellen eine Genauigkeit vortäuschen würden. 0 Wiederholungen
- * (Fehlversuch) ergeben 0 – ein misslungener Satz ist kein Kraftnachweis.
+ * Schätzt das Gewicht für eine Wiederholung nach Epley. Die Anzeige rundet auf
+ * ganze Kilogramm, der Rekordvergleich auf dem Server bleibt ungerundet.
+ * @param {number} weight Gewicht des Satzes in kg.
+ * @param {number} reps Geschaffte Wiederholungen.
+ * @return {number} Geschätztes Maximum in kg oder 0 ohne positiven
+ *     Belastungswert.
  */
 export function estimateOneRepMax(weight, reps) {
   const w = Number(weight), r = Number(reps);
@@ -45,9 +44,11 @@ export function estimateOneRepMax(weight, reps) {
 }
 
 /**
- * Kaufmännisches Runden auf die nächste Stufe (x,5 rundet auf).
- * `Math.round(61.25 / 2.5)` liefert wegen 24.499999… fälschlich 24; das
- * kleine Epsilon gleicht diese Binärdarstellungs-Ungenauigkeit aus.
+ * Rundet auf das nächste Vielfache der Schrittweite. Ein kleiner Ausgleich
+ * verhindert das Abrunden knapp unter einer rechnerisch exakten Schrittmitte.
+ * @param {number} value Zu rundendes Gewicht.
+ * @param {number=} step Positive Schrittweite in kg, standardmäßig 2, 5.
+ * @return {number} Gerundeter Wert oder 0 bei ungültiger Eingabe.
  */
 export function roundToStep(value, step = 2.5) {
   const n = Number(value);
@@ -56,18 +57,18 @@ export function roundToStep(value, step = 2.5) {
 }
 
 /**
- * Scheibenrechner mit Greedy-Algorithmus: pro Seite wird immer die schwerste
- * Scheibe aufgelegt, die noch in das Restgewicht passt.
- *
- * Warum Greedy genügt: Die Scheibengrößen bilden – wie Euro-Münzen – ein
- * „kanonisches“ System. Für solche Systeme liefert die gierige Wahl immer die
- * Lösung mit den wenigsten Scheiben, ohne die teurere dynamische
- * Programmierung (O(n) statt O(n · Gewicht)). Ein Test vergleicht das für
- * jedes ladbare Gewicht bis 500 kg mit einer DP-Referenz. Zusätzlich liegen
- * so die schweren Scheiben innen am Kragen, genau wie man im Studio auflädt.
- *
- * Rückgabe: Scheiben (innen → außen), gruppierte Darstellung, tatsächlich
- * ladbares Gewicht und der nicht ladbare Rest pro Seite.
+ * Verteilt das Zusatzgewicht symmetrisch. Pro Seite wird zuerst die schwerste
+ * noch passende Scheibe aufgelegt. Für die Standardscheiben prüft ein
+ * Referenztest, dass bis 500 kg die kleinste Scheibenzahl erreicht wird. Für
+ * abweichende Scheibensätze gilt diese Garantie nicht.
+ * @param {number} targetWeight Gewünschtes Gesamtgewicht einschließlich
+ *     Stange.
+ * @param {number=} barWeight Gewicht der leeren Stange, standardmäßig 20 kg.
+ * @param {!Array<number>=} plateSizes Verfügbare Scheibengrößen in kg. Jede
+ *     Größe darf mehrfach vorkommen.
+ * @return {!Object} Scheiben je Seite von innen nach außen, gruppierte
+ *     Stückzahlen, Gewicht je Seite, Gesamtgewicht, Rest je Seite und
+ *     Gültigkeit.
  */
 export function calculatePlates(targetWeight, barWeight = 20, plateSizes = PLATE_SIZES) {
   const target = Number(targetWeight);
@@ -112,12 +113,14 @@ const WARMUP_SCHEME = Object.freeze([
 ]);
 
 /**
- * Warm-up-Pyramide: leere Stange × 10, dann 50 % × 5, 70 % × 3, 85 % × 1 des
- * Arbeitsgewichts, jeweils auf 2,5 kg gerundet (kleinste übliche Steigerung
- * mit zwei 1,25-kg-Scheiben). Die Wiederholungen sinken, während das Gewicht
- * steigt, damit das Aufwärmen nicht ermüdet. Sätze, die nicht leichter als
- * das Arbeitsgewicht oder nicht schwerer als der vorige Satz wären, entfallen
- * – bei leichten Gewichten würden sonst doppelte Sätze entstehen.
+ * Plant nach der leeren Stange Sätze bei 50, 70 und 85 Prozent des
+ * Arbeitsgewichts. Gerundete Stufen entfallen, wenn sie sich wiederholen oder
+ * das Arbeitsgewicht erreichen.
+ * @param {number} workingWeight Zielgewicht des ersten Arbeitssatzes in kg.
+ * @param {number=} barWeight Gewicht der leeren Stange in kg, 0 für Übungen
+ *     ohne Stange.
+ * @return {!Array<!Object>} Aufwärmsätze mit aufsteigendem Gewicht und
+ *     Wiederholungsziel.
  */
 export function generateWarmupSets(workingWeight, barWeight = 20) {
   const work = Number(workingWeight);
@@ -134,7 +137,12 @@ export function generateWarmupSets(workingWeight, barWeight = 20) {
   return sets;
 }
 
-/** Kurzes Badge für die Progressionsregel einer Übung, z. B. "Linear +2,5 kg". */
+/**
+ * Fasst die Progressionsregel für die Übungskarte zusammen.
+ * @param {!Object} exercise Vorgabe mit Progressionsart, Zielbereich und
+ *     Steigerung.
+ * @return {string} Kurzbezeichnung wie „Linear +2, 5 kg“.
+ */
 export function progressionRuleLabel(exercise) {
   const increment = Number(exercise.weight_increment) || 2.5;
   const reps = exercise.target_reps_min === exercise.target_reps_max
@@ -147,11 +155,21 @@ export function progressionRuleLabel(exercise) {
   }
 }
 
-/** Deutsches Zahlenformat mit bis zu zwei Nachkommastellen: 102.5 → "102,5". */
+/**
+ * Formatiert einen Gewichtswert mit deutschem Dezimalkomma.
+ * @param {number} value Gewicht in kg.
+ * @param {number=} minimumFractionDigits Mindestzahl der Nachkommastellen von
+ *     0 bis 2.
+ * @return {string} Zahlenwert ohne Einheit mit bis zu zwei Nachkommastellen.
+ */
 export const formatKg = (value, minimumFractionDigits = 0) =>
   new Intl.NumberFormat("de-DE", { minimumFractionDigits, maximumFractionDigits: 2 }).format(Number(value) || 0);
 
-/** Countdown als MM:SS, z. B. 84 → "01:24". Negative Restzeiten werden als 00:00 angezeigt. */
+/**
+ * Rundet die Restzeit auf ganze Sekunden und begrenzt sie nach unten auf null.
+ * @param {number} seconds Verbleibende Sekunden.
+ * @return {string} Minuten und Sekunden mit mindestens zwei Stellen je Feld.
+ */
 export const formatCountdown = (seconds) => {
   const total = Math.max(0, Math.round(Number(seconds) || 0));
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;

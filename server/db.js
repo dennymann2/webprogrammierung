@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Öffnet die lokale SQLite-Datenbank und gleicht Schema und
+ * Startdaten ab. Tests können über GAINMASTER_DB_PATH eine eigene Datenbank
+ * wählen.
+ */
+
 import Database from "better-sqlite3";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -21,6 +27,8 @@ const databasePath =
   defaultDatabasePath();
 if (databasePath !== ":memory:")
   mkdirSync(dirname(resolve(databasePath)), { recursive: true });
+
+/** Gemeinsame SQLite-Verbindung für Abfragen und Transaktionen der API. */
 export const db = new Database(databasePath);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
@@ -125,7 +133,7 @@ updateDescription.run(
   "Vier Trainingstage, Ober- und Unterkörper im Wechsel, Double Progression im Wiederholungsbereich.",
   "Vier Trainingstage mit Double Progression für ausgewogenen Muskelaufbau.",
 );
-// Databases created before Wger imports kept descriptions lack this column.
+// Älteren Datenbanken fehlt die Beschreibung für importierte Übungen.
 if (
   !db
     .prepare("PRAGMA table_info(exercises)")
@@ -139,10 +147,21 @@ if (
 const joinedExercises =
   db.prepare(`SELECT re.*, e.name, e.muscle_group, e.equipment, e.bar_weight
   FROM routine_exercises re JOIN exercises e ON e.id = re.exercise_id WHERE re.routine_id = ? ORDER BY re.sort_order, re.id`);
+
+/**
+ * Lädt eine Routine mit den Übungsdaten in Trainingsreihenfolge.
+ * @param {number} id Primärschlüssel der Routine.
+ * @return {?Object} Routine mit Vorgaben oder null bei unbekannter ID.
+ */
 export function getRoutine(id) {
   const routine = db.prepare("SELECT * FROM routines WHERE id = ?").get(id);
   return routine ? { ...routine, exercises: joinedExercises.all(id) } : null;
 }
+
+/**
+ * Lädt die Programme mit ihren nach Trainingstag sortierten Routinen.
+ * @return {!Array<!Object>} Programme in aufsteigender ID-Reihenfolge.
+ */
 export function getPrograms() {
   return db
     .prepare("SELECT * FROM programs ORDER BY id")
@@ -161,6 +180,13 @@ export function getPrograms() {
 const workoutSets = db.prepare(
   "SELECT * FROM set_logs WHERE workout_log_id = ? ORDER BY id",
 );
+
+/**
+ * Lädt ein abgeschlossenes Training einschließlich der damals erfassten Sätze.
+ * @param {number} id ID des Trainingsprotokolls.
+ * @return {?Object} Training mit Rekordmarkierungen oder null bei unbekannter
+ *     ID.
+ */
 export function getWorkout(id) {
   const row = db
     .prepare(
@@ -176,6 +202,11 @@ export function getWorkout(id) {
       }
     : null;
 }
+
+/**
+ * Lädt die Historie mit allen Satzprotokollen.
+ * @return {!Array<!Object>} Trainings nach Abschlusszeit, neuestes zuerst.
+ */
 export function getWorkouts() {
   return db
     .prepare("SELECT id FROM workout_logs ORDER BY completed_at DESC, id DESC")
@@ -187,6 +218,14 @@ const configKeys = Object.keys(ROUTINE_DEFAULTS);
 const insertConfig = db.prepare(
   `INSERT INTO routine_exercises (routine_id, exercise_id, sort_order, ${configKeys.join(",")}) VALUES (@routine_id, @exercise_id, @sort_order, ${configKeys.map((key) => `@${key}`).join(",")})`,
 );
+
+/**
+ * Speichert Routine und Übungsvorgaben in einer Transaktion. Ohne vorgegebene
+ * Position wird die Routine ans Programm angehängt.
+ * @param {!Object} data Geprüfter Name, Programm-ID, Übungen und optional
+ *     day_order.
+ * @return {!Object} Gespeicherte Routine mit den neu vergebenen IDs.
+ */
 export const createRoutine = db.transaction((data) => {
   const max = db
     .prepare(
@@ -212,6 +251,13 @@ export const createRoutine = db.transaction((data) => {
   );
   return getRoutine(routineId);
 });
+
+/**
+ * Legt das Programm und alle Routinen gemeinsam an. Das bisher aktive Programm
+ * bleibt ausgewählt.
+ * @param {!Object} data Name, optionale Beschreibung und geordnete Routinen.
+ * @return {!Object} Neu angelegtes, zunächst inaktives Programm.
+ */
 export const createProgram = db.transaction((data) => {
   const id = Number(
     db
@@ -459,10 +505,8 @@ function syncKnowledgeCards() {
 }
 
 /**
- * Demo-Lernstand für eine frische Datenbank: An den acht mitgelieferten
- * Trainingstagen wurden je drei Karten beantwortet. Die Antworten laufen durch
- * dieselbe Leitner-Funktion wie echte, damit Startseite und Statistik sofort
- * einen realistischen Wissensstand zeigen.
+ * Erzeugt für die Beispieldaten reproduzierbare Antworten. Die Lernstufen
+ * berechnet dieselbe Funktion wie bei einer echten Antwort.
  */
 function seedKnowledgeAnswers() {
   const cards = db.prepare("SELECT id, correct_index, options_json FROM knowledge_cards ORDER BY id").all();

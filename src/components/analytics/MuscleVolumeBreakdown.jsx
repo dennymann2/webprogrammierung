@@ -2,10 +2,11 @@ import React from "react";
 import { muscleNames } from "../../lib";
 
 /**
- * Horizontale Balkengrafik der Arbeitssätze je Muskelgruppe.
- * Der längste Balken füllt die Spur, alle anderen sind relativ dazu skaliert.
- * Jeder Wert steht als Zahl am Balken, deshalb braucht die Grafik keinen
- * Tooltip und keine Achse – und bleibt ohne Farbe vollständig lesbar.
+ * Skaliert die Balken relativ zur stärksten Muskelgruppe. Die danebenstehenden
+ * Satzzahlen bleiben auch ohne Farbinformation lesbar.
+ * @param {{rows: !Array<!Object>, total: number, days: (number|undefined)}}
+ *     props Gruppen, Gesamtzahl der Sätze und optionaler Zeitraum in Tagen.
+ * @return {!React.ReactElement}
  */
 export default function MuscleVolumeBreakdown({ rows, total, days = 30 }) {
   const max = Math.max(1, ...rows.map((row) => row.sets));

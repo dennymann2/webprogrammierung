@@ -1,9 +1,13 @@
+/**
+ * @fileoverview Stellt die Lesetexte mit Quellen sowie die getrennten
+ * Quizfunktionen bereit.
+ */
+
 import { Router } from "express";
 import { db } from "./db.js";
 import { routeId, validateKnowledgeAnswer, validateKnowledgeQuery } from "./validators.js";
 import { CARDS_PER_TRAINING, applyAnswer, pickCard, summarizeKnowledge } from "./knowledge.js";
 
-// Der Lesebereich ist unabhängig von den bisherigen Quiz-Endpunkten.
 export const knowledgeRouter = Router();
 
 const allCards = db.prepare("SELECT * FROM knowledge_cards ORDER BY id");
@@ -26,13 +30,22 @@ const insertAnswer = db.prepare(`INSERT INTO knowledge_answers
 
 const progressMap = () => new Map(allProgress.all().map((row) => [row.card_id, row]));
 
-/** Wissensstand für Bootstrap, Startseite und die Antwort auf jede Karte. */
+/**
+ * Lädt den Lernstand und begrenzt die Antwortstatistik auf 30 Tage.
+ * @param {number=} now Ende des Zeitfensters in Millisekunden seit 1970.
+ * @return {!Object} Zusammenfassung über alle Themen und Karten.
+ */
 export function knowledgeSummary(now = Date.now()) {
   const since = new Date(now - 30 * 86400000).toISOString();
   return summarizeKnowledge(allCards.all(), progressMap(), recentAnswers.all(since), now);
 }
 
-/** Karte ohne Lösung: Was der Client vor dem Antworten sehen darf. */
+/**
+ * Bereitet eine Frage für den Browser auf, ohne ihre Lösung zu verraten.
+ * @param {!Object} card Vollständiger Kartendatensatz.
+ * @param {(?Object|undefined)} progress Lernstand der Karte, falls vorhanden.
+ * @return {!Object} Frage mit Antwortmöglichkeiten und Lernstufe.
+ */
 function publicCard(card, progress) {
   return {
     id: card.id,
@@ -45,7 +58,12 @@ function publicCard(card, progress) {
   };
 }
 
+/** Meldet Konflikte bei der Zuordnung einer Quizantwort. */
 class KnowledgeError extends Error {
+  /**
+   * @param {number} status HTTP-Status der abgelehnten Antwort.
+   * @param {!Object} errors Fehlermeldungen nach Feldpfad.
+   */
   constructor(status, errors) {
     super("Ungültige Antwort");
     this.status = status;
@@ -85,8 +103,15 @@ knowledgeRouter.get("/knowledge/next", (req, res) => {
 });
 
 /**
- * Antwort werten – in einer Transaktion: Wiederholung (gleiche request_id)
- * erkennen, Grenzen je Training prüfen, Lernstand und Antwort speichern.
+ * Prüft das Trainingslimit und speichert Antwort und Lernstand zusammen. Eine
+ * identische Wiederholung liefert das ursprüngliche Ergebnis.
+ * @param {!Object} card Karte aus der Datenbank.
+ * @param {!Object} data Geprüfte Antwort samt Anfrage-ID.
+ * @param {string} answeredAt Antwortzeit als ISO-Zeitstempel.
+ * @return {{response: !Object, replay: boolean}} Ergebnis und Kennzeichen für
+ *     eine Wiederholung.
+ * @throws {Error} Bei einem Konflikt mit einer früheren Antwort oder bei
+ *     erreichtem Trainingslimit.
  */
 const recordAnswer = db.transaction((card, data, answeredAt) => {
   const previous = answerByRequest.get(data.request_id);

@@ -1,5 +1,7 @@
-// Client-side mirror of server/validators.js. It runs on every keystroke and
-// before submitting; the server still validates everything again.
+/**
+ * @fileoverview Prüft Formulareingaben während der Bearbeitung. Die API prüft
+ * beim Speichern alle Felder unabhängig davon erneut.
+ */
 
 export const WEIGHT_STEP_MESSAGE = "Das Gewicht muss in Schritten von 0,25 kg angegeben werden.";
 export const INCREMENT_STEP_MESSAGE = "Die Steigerung muss in Schritten von 0,25 kg angegeben werden.";
@@ -21,7 +23,12 @@ export const PROGRESSION_FIELDS = [
   "deload_percent",
 ];
 
-/** Inputs deliver strings; accept a German decimal comma as well. */
+/**
+ * Liest eine Dezimalzahl mit Komma oder Punkt. Leere Eingaben bleiben von
+ * einer ausdrücklich eingegebenen Null unterscheidbar.
+ * @param {(number|string)} value Unformatierter Feldwert.
+ * @return {number} Gelesene Zahl oder NaN bei leerer oder ungültiger Eingabe.
+ */
 export function parseNumber(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
   const text = String(value ?? "").trim().replace(",", ".");
@@ -42,6 +49,13 @@ function range(value, min, max, { integer = false, label, unit = "" }) {
   return null;
 }
 
+/**
+ * Prüft Länge und Zeichenvorrat nach Entfernen äußerer Leerzeichen.
+ * @param {string} value Eingetragener Name.
+ * @param {!Object=} options Feldbezeichnung und Längengrenzen, sonst 3 bis 60
+ *     Zeichen.
+ * @return {?string} Fehlermeldung oder null bei gültigem Namen.
+ */
 export function validateName(value, { label = "Name", min = 3, max = 60 } = {}) {
   const text = String(value ?? "").trim();
   if (!text) return `${label} ist ein Pflichtfeld.`;
@@ -51,7 +65,13 @@ export function validateName(value, { label = "Name", min = 3, max = 60 } = {}) 
   return null;
 }
 
-/** Returns { field: message } for every invalid progression setting. */
+/**
+ * Prüft Zahlenbereiche, Gewichtsschritte und Abhängigkeiten zwischen
+ * Wiederholungsziel und Progressionsart.
+ * @param {!Object} values Aktuelle Feldwerte aus dem Formular.
+ * @return {!Object<string, string>} Fehlermeldungen nach Feldname, bei Erfolg
+ *     leer.
+ */
 export function validateProgression(values) {
   const errors = {};
   const set = (field, message) => {
@@ -84,7 +104,12 @@ export function validateProgression(values) {
   return errors;
 }
 
-/** Convert validated form strings into the JSON numbers the API expects. */
+/**
+ * Konvertiert die bereits geprüften Eingaben in das Datenformat der API.
+ * @param {!Object} values Formularwerte der Progression.
+ * @return {!Object} Trainingsvorgaben mit numerischen Werten und
+ *     Progressionsart.
+ */
 export function progressionPayload(values) {
   const payload = {};
   for (const field of PROGRESSION_FIELDS) {

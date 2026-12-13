@@ -1,4 +1,15 @@
-/** Epley-Schätzung des 1RM: w · (1 + r / 30). Fehlversuche (0 Wdh.) ergeben 0. */
+/**
+ * @fileoverview Berechnet Gewichtsänderungen unabhängig von der Speicherung.
+ * Alle Gewichte sind in Kilogramm angegeben.
+ */
+
+/**
+ * Schätzt das Gewicht für eine Wiederholung nach Epley. Für den
+ * Rekordvergleich bleibt die Schätzung ungerundet.
+ * @param {number} weight Gewicht des Satzes in kg.
+ * @param {number} reps Geschaffte Wiederholungen.
+ * @return {number} Geschätztes Maximum in kg, bei einem Fehlversuch 0.
+ */
 export const epley = (weight, reps) =>
   reps > 0 ? weight * (1 + reps / 30) : 0;
 
@@ -6,10 +17,12 @@ const formatStep = (kg) =>
   new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(kg);
 
 /**
- * Lineare Übungen mit identischem Schema (Sätze × Wiederholungen) teilen sich
- * innerhalb eines Programms ein Arbeitsgewicht (z. B. Squat in StrongLifts
- * Workout A und B). Der Aufrufer muss sicherstellen, dass beide
- * Konfigurationen zum selben Programm gehören.
+ * Prüft, ob zwei lineare Vorgaben für dieselbe Übung das Arbeitsgewicht
+ * teilen. Der Aufrufer grenzt die Auswahl vorher auf ein Programm ein.
+ * @param {!Object} a Vorgabe der aktuellen Routine.
+ * @param {!Object} b Vergleichsvorgabe einer weiteren Routine.
+ * @return {boolean} Ob Übung, Satzzahl und Wiederholungsbereich übereinstimmen
+ *     und beide Vorgaben linear sind.
  */
 export const sharesProgression = (a, b) =>
   a.exercise_id === b.exercise_id &&
@@ -20,17 +33,20 @@ export const sharesProgression = (a, b) =>
   a.target_reps_max === b.target_reps_max;
 
 /**
- * Entscheidet nach einem Training über das nächste Arbeitsgewicht.
- * Grundlage ist die Vorgabe aus der Datenbank (`config`), nie die vom Client
- * gesendeten target_reps – sonst ließe sich die Progression manipulieren.
- * Reihenfolge der Prüfungen:
- *   1. „Keine“ Progression → Gewicht bleibt.
- *   2. Minimum in einem Arbeitssatz verfehlt → Fehlversuch zählen, ab dem
- *      Schwellwert Deload um deload_percent (nie unter das Stangengewicht).
- *   3. Leichter als das Arbeitsgewicht trainiert → Gewicht bleibt.
- *   4. Double Progression: Erst wenn alle Sätze das Maximum erreichen, steigt das Gewicht.
- *   5. Sonst Steigerung um weight_increment (AMRAP-Bonus: doppelt).
- * Die Funktion ist rein; geschrieben wird erst in der Transaktion in index.js.
+ * Bestimmt das nächste Arbeitsgewicht anhand der gespeicherten Vorgaben. Die
+ * vom Client gemeldeten Zielwerte haben darauf keinen Einfluss.
+ *
+ * Fehlende Arbeitssätze lassen den Stand unverändert. Bei vollständigen Sätzen
+ * wird zuerst das Wiederholungsminimum geprüft. Erst danach entscheiden
+ * Gewicht, oberes Wiederholungsziel und gegebenenfalls der letzte AMRAP-Satz
+ * über eine Steigerung. Die aufrufende Transaktion speichert das Ergebnis.
+ * @param {!Object} config Übungsvorgabe aus der Datenbank samt
+ *     Fehlversuchszähler.
+ * @param {!Array<!Object>} loggedSets Erfasste Sätze einer Übung in beliebiger
+ *     Reihenfolge. Aufwärmsätze werden ausgefiltert.
+ * @return {{oldWeight: number, newWeight: number, failureStreak: number,
+ *     action: string, reason: string}} Bisheriges und neues Gewicht, neuer
+ *     Zähler, Entscheidung und Begründung.
  */
 export function evaluateProgression(config, loggedSets) {
   const sets = loggedSets

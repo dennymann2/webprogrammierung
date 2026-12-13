@@ -1,19 +1,11 @@
-/*
-  Gainmaster Instrument — design tokens.
-  Source of truth for every visual value. DESIGN.md explains when to use what.
+/* Gestaltungswerte für Gainmaster. Grundwerte definieren Farben, Schriften
+   und Abstände. Die zweite Ebene ordnet sie Rollen wie Text oder Hintergrund
+   zu. Die dritte Ebene enthält Vorgaben für einzelne Komponenten.
+   Das Präfix --li- trennt diese Variablen von den älteren Seitenstilen. */
 
-  Three layers, read top to bottom:
-    1. Base      --li-{palette}-{step}, --li-space-{n} ...   raw values, never used in components
-    2. Semantic  --li-color-{role}, --li-type-{style}-* ...   what components consume
-    3. Component --li-{component}-{property}                  only where a component needs its own knob
-
-  Prefix --li- keeps the system separate from the legacy variables (--bg, --accent ...)
-  until the migration is finished.
-*/
-
-/* ───────────────────────── 1. Base ───────────────────────── */
+/* 1. Grundwerte */
 :root {
-  /* Graphite: cool, slightly blue neutral. Not Tailwind zinc. */
+  /* Kühle Grautöne mit leichtem Blaustich */
   --li-graphite-1000: #07090c;
   --li-graphite-950: #0d0e10;
   --li-graphite-900: #161719;
@@ -28,13 +20,13 @@
   --li-graphite-100: #e3e6eb;
   --li-graphite-50: #f5f6f8;
 
-  /* Amber dial: the signal. */
+  /* Signalfarben */
   --li-amber-300: #ff8149;
   --li-amber-500: #ff6028;
   --li-amber-700: #d94c17;
   --li-amber-950: #371d13;
 
-  /* Readout colors: only for results, never decoration. */
+  /* Ergebnisfarben für Messwerte */
   --li-green-500: #5ed38c;
   --li-green-950: #0f2a1b;
   --li-red-500: #ff5f52;
@@ -42,14 +34,14 @@
   --li-cyan-500: #3de0c8;
   --li-cyan-950: #0b2a27;
 
-  /* Type */
+  /* Schriftfamilien */
   --li-font-family: "Saira Variable", "Saira", ui-sans-serif, system-ui, sans-serif;
   --li-width-condensed: 62.5%;
   --li-width-semi: 87.5%;
   --li-width-normal: 100%;
   --li-width-wide: 125%;
 
-  /* Space: 4px base unit */
+  /* Abstände in Schritten von 4 px */
   --li-space-0: 0;
   --li-space-1: 2px;
   --li-space-2: 4px;
@@ -62,7 +54,7 @@
   --li-space-9: 64px;
   --li-space-10: 96px;
 
-  /* Motion */
+  /* Bewegung und Übergänge */
   --li-duration-instant: 80ms;
   --li-duration-fast: 140ms;
   --li-duration-base: 220ms;
@@ -72,11 +64,11 @@
   --li-ease-linear: linear;
 }
 
-/* ───────────────────────── 2. Semantic ───────────────────────── */
+/* 2. Rollen der Grundwerte */
 :root {
   color-scheme: dark;
 
-  /* Surfaces: elevation is a lighter surface plus a line. Never a shadow. */
+  /* Hellere Flächen und Linien heben Bereiche voneinander ab. */
   --li-color-bg-inset: var(--li-graphite-1000);
   --li-color-bg-canvas: var(--li-graphite-950);
   --li-color-bg-panel: var(--li-graphite-900);
@@ -92,19 +84,19 @@
   --li-color-text-disabled: var(--li-graphite-500);
   --li-color-text-on-signal: var(--li-graphite-950);
 
-  /* Lines */
+  /* Linien */
   --li-color-line: var(--li-graphite-700);
   --li-color-line-strong: var(--li-graphite-600);
   --li-color-line-max: var(--li-graphite-100);
   --li-color-segment-off: var(--li-graphite-800);
 
-  /* Signal: active, now, the one primary action. Budget: one filled signal element per view. */
+  /* Signalfarbe für die aktive Auswahl und die wichtigste Aktion */
   --li-color-signal: var(--li-amber-500);
   --li-color-signal-hover: var(--li-amber-300);
   --li-color-signal-pressed: var(--li-amber-700);
   --li-color-signal-tint: var(--li-amber-950);
 
-  /* Readouts */
+  /* Messwerte */
   --li-color-hit: var(--li-green-500);
   --li-color-hit-tint: var(--li-green-950);
   --li-color-miss: var(--li-red-500);
@@ -113,16 +105,16 @@
   --li-color-record-tint: var(--li-cyan-950);
   --li-color-danger: var(--li-red-500);
 
-  /* Focus */
+  /* Tastaturfokus */
   --li-focus-ring: 0 0 0 2px var(--li-color-bg-canvas), 0 0 0 4px var(--li-color-signal);
 
-  /* Shape: hardware. Corners are square; only geometric data (dials) is round. */
+  /* Ecken und Radien */
   --li-radius-none: 0;
   --li-radius-dial: 50%;
   --li-border-width: 1px;
   --li-border-width-strong: 2px;
 
-  /* Text styles: size / line-height / weight / width / tracking */
+  /* Schriftgröße, Zeilenhöhe, Gewicht, Breite und Zeichenabstand */
   --li-type-numeric-hero-size: clamp(88px, 18vw, 136px);
   --li-type-numeric-hero-leading: 0.82;
   --li-type-numeric-hero-weight: 700;
@@ -177,7 +169,7 @@
   --li-type-label-width: var(--li-width-wide);
   --li-type-label-tracking: 0.14em;
 
-  /* Layout */
+  /* Seitenraster */
   --li-layout-sidebar: 0px;
   --li-layout-content-max: 1200px;
   --li-layout-gutter: var(--li-space-6);
@@ -187,8 +179,8 @@
   --li-layout-columns-mobile: 4;
 }
 
-/* Density: "glance" for the active workout (read at arm's length, sweaty hands),
-   "dense" for history and analytics (read seated, compare rows). */
+/* Im Training vergrößert „glance“ die Bedienelemente. In Verlauf und
+   Statistik erleichtert „dense“ den Vergleich mehrerer Zeilen. */
 :root,
 [data-density="dense"] {
   --li-control-height: 36px;
@@ -205,7 +197,7 @@
   --li-set-cell-size: 52px;
 }
 
-/* ───────────────────────── 3. Component ───────────────────────── */
+/* 3. Komponenten */
 :root {
   --li-button-padding-x: var(--li-space-5);
   --li-segment-gap: 2px;

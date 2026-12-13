@@ -1,10 +1,21 @@
+/**
+ * @fileoverview Vergleicht Dateipfade und Inhalte mit einem temporären Neubau.
+ * Ein zweiter Build im selben Verzeichnis könnte Altdateien vor dem Vergleich
+ * entfernen.
+ */
+
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { build } from "vite";
 
-// Prüft den vorhandenen Build, ohne ihn zu überschreiben. Ein bloßer zweiter
-// Build im selben Ordner könnte veraltete Dateien vor dem Vergleich entfernen.
+/**
+ * Sammelt relative Dateipfade, damit sich unterschiedliche
+ * Ausgabeverzeichnisse direkt vergleichen lassen.
+ * @param {string} root Wurzelverzeichnis des Builds.
+ * @return {!Promise<!Set<string>>} Dateipfade einschließlich aller
+ *     Unterverzeichnisse.
+ */
 async function files(root) {
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   return new Set(entries.filter(entry => !entry.isDirectory())

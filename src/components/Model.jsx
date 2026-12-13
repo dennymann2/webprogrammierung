@@ -6,6 +6,13 @@ import { muscleNames } from "../lib";
 const exercises = ["Squat", "Bench Press", "Deadlift", "Overhead Press", "Barbell Row", "Pull-ups", "Incline Dumbbell Press", "Romanian Deadlift", "Lat Pulldown", "Leg Press", "Lateral Raise", "Barbell Curl"];
 const slug = name => name ? name.toLowerCase().replaceAll(" ", "-") : "barbell";
 
+/**
+ * Öffnet das Übungsmodell bei Bedarf. Für Übungen ohne Modell bleibt in der
+ * Vorschau ein Hantelsymbol, die separate Schaltfläche entfällt.
+ * @param {{exercise: !Object, preview: (boolean|undefined)}} props
+ *     Katalogübung und optionaler Vorschaumodus.
+ * @return {?React.ReactElement}
+ */
 export function ExerciseView({exercise, preview}) {
   const [open, setOpen] = useState(false);
   const {name, muscle_group} = exercise;
@@ -21,6 +28,13 @@ export function ExerciseView({exercise, preview}) {
   </>;
 }
 
+/**
+ * Lädt die drehbare Szene bei Bedarf. Bis WebGL bereitsteht oder falls die
+ * Initialisierung scheitert, bleibt ein Standbild sichtbar.
+ * @param {{exercise: (string|undefined)}} props Optionaler Übungsname. Ohne
+ *     Übung erscheint die Langhantel.
+ * @return {!React.ReactElement}
+ */
 export default function Model({exercise}) {
   const ref = useRef(null);
   const view = useRef({yaw:0, tilt:0, phase:1});
@@ -34,6 +48,7 @@ export default function Model({exercise}) {
     let closed = false, model, observer;
     const canvas = ref.current;
     Promise.all([import("../models/scene"), document.fonts.load('800 80px "Barlow Condensed"')]).then(([{mount}]) => {
+      // Der Dialog kann schon vor dem Ende des dynamischen Imports schließen.
       if (closed) return;
       model = mount(canvas, exercise);
       redraw.current = () => {
@@ -62,6 +77,8 @@ export default function Model({exercise}) {
   useEffect(() => {
     if (!playing) return;
     const start = performance.now();
+    // Die inverse Kosinusfunktion setzt die Wiedergabe an der gewählten
+    // Position des Schiebereglers fort, ohne zum Anfang zurückzuspringen.
     const angle = Math.acos(1 - 2 * view.current.phase);
     let frame;
     const tick = now => {

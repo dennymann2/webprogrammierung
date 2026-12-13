@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft Grenzfälle der Gewichtsreduktion und das Verhalten bei
+ * leichteren Arbeitssätzen.
+ */
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluateProgression } from "../server/progression.js";

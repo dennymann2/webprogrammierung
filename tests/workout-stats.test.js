@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft Rekorde, Vergleichszeiträume und Kalenderraster anhand
+ * eines festen Trainingsverlaufs.
+ */
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { estimateOneRepMax } from "../src/utils/workoutMath.js";

@@ -2,6 +2,17 @@ import * as T from "three";
 import { barbell } from "./barbell";
 import { athlete } from "./athlete";
 
+/**
+ * Erzeugt eine WebGL-Szene für ein Canvas. Nach einer Größenänderung muss
+ * der Aufrufer vor dem Zeichnen die Kamera anpassen. Beim Entfernen der
+ * Ansicht gibt die Methode dispose die Grafikressourcen frei.
+ * @param {!HTMLCanvasElement} canvas Zeichenfläche der Modellansicht.
+ * @param {string=} exercise Übungsname für die Figur. Ohne Namen erscheint die
+ *     Hantel.
+ * @return {{draw:function(number, number, number), resize:function(),
+ *     dispose:function()}} Zeichenfunktion für Drehung und Neigung im
+ *     Bogenmaß sowie Bewegungsphase von 0 bis 1, Größenanpassung und Freigabe.
+ */
 export function mount(canvas, exercise) {
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true});
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));

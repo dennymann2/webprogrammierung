@@ -6,7 +6,11 @@ import { LiIcon } from "../design/primitives";
 import { time } from "../lib";
 import ElapsedTime from "./ElapsedTime";
 
-/** A running training seen from another page: name, duration, rest, way back. */
+/**
+ * Bietet auf anderen Seiten einen direkten Rückweg zum laufenden Training.
+ * @return {?React.ReactElement} Leiste mit Dauer und Pause oder null ohne
+ *     Sitzung.
+ */
 export default function FloatingWorkoutBar() {
   const { activeSession, restTimer } = useWorkout();
   if (!activeSession) return null;

@@ -1,11 +1,20 @@
+/**
+ * @fileoverview Verbindet Übungssuche und Plangenerator mit externen Diensten.
+ * Der lokale Katalog dient als Grundlage für die Offline-Suche und begrenzt
+ * die Übungsauswahl des Generators.
+ */
+
 import { Router } from "express";
 import { db, createProgram } from "./db.js";
 import { namePattern, stripTags, validateRoutineExercise } from "./validators.js";
 
+/** Routen für die Übungssuche, die Planvorschau und deren Übernahme. */
 export const externalRouter = Router();
 
-// These original, locally maintained descriptions are also available offline.
-// Category is internal planning metadata, never a database column.
+/**
+ * Lokal gepflegter Übungskatalog. Die Kategorie dient nur der Planung und wird
+ * beim Import nicht in der Datenbank gespeichert.
+ */
 export const curatedExercises = [
   [
     "Squat",
@@ -248,7 +257,7 @@ export const curatedExercises = [
 }));
 
 const equipmentOptions = ["all", "barbell", "dumbbell", "bodyweight"];
-// "fullbody" is the Ganzkörper goal: balanced loading with a full-body split.
+// Das Ziel „fullbody“ verteilt die Belastung auf Ganzkörpereinheiten.
 const goalOptions = ["strength", "muscle", "general", "fullbody"];
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decodeEntities = (text) =>
@@ -258,8 +267,8 @@ const decodeEntities = (text) =>
     return Number.isInteger(point) && point > 31 && point < 0x10ffff ? String.fromCodePoint(point) : " ";
   });
 const plainText = (value, max = 600) =>
-  // Cut before any regex runs, so oversized input can never stall the event loop.
-  // Decode after removing tags so encoded markup stays inert text.
+  // Die Längenbegrenzung gilt bereits für die Auswertung der regulären Ausdrücke.
+  // Erst nach dem Entfernen der Tags werden Zeichenreferenzen aufgelöst.
   stripTags(decodeEntities(stripTags(String(value ?? "").slice(0, max * 4))))
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
@@ -270,6 +279,13 @@ const safeName = (value) =>
     .replace(/[^\p{L}\p{N}\s'’().&+\/-]/gu, "")
     .trim();
 
+/**
+ * Prüft Trainingsziel, Geräteauswahl, Trainingshäufigkeit und Freitext, bevor
+ * der Plan erzeugt wird.
+ * @param {*} body Ungeprüfte Generatoranfrage.
+ * @return {{errors: (!Object|undefined), data: (!Object|undefined)}} Entweder
+ *     Feldfehler oder die bereinigten Eingaben.
+ */
 export function validateGeneratorInput(body) {
   const errors = {};
   if (!body || typeof body !== "object" || Array.isArray(body))
@@ -345,8 +361,12 @@ function prescription(exercise, goal, easy = false) {
   };
 }
 
-// Deterministic planner: exercise choices, split, volume, and progression are
-// computed on the server, so the entire app works without credentials/network.
+/**
+ * Erstellt aus dem lokalen Katalog einen reproduzierbaren Trainingsplan. Die
+ * Vorschau benötigt weder einen API-Schlüssel noch eine Netzwerkverbindung.
+ * @param {!Object} input Geprüfte Eingaben aus validateGeneratorInput.
+ * @return {!Object} Entwurf mit Name, Beschreibung und Routinen.
+ */
 export function generateRuleProgram(input) {
   const { prompt, daysPerWeek, equipment, goal } = input;
   const ppl = /push[\s/-]*pull[\s/-]*leg/i.test(prompt);
@@ -401,7 +421,7 @@ export function generateRuleProgram(input) {
   const routines = days.map((type, day) => {
     const used = new Set();
     const pattern = [...patterns[type]];
-    // Alternate squat and hinge emphasis between full-body sessions.
+    // Kniebeuge und Hüftstreckung bilden abwechselnd den Schwerpunkt.
     if (type === "Full Body" && day % 2)
       [pattern[0], pattern[3]] = [pattern[3], pattern[0]];
     const exercises = pattern
@@ -447,8 +467,8 @@ export function generateRuleProgram(input) {
   };
 }
 
-// Fixed windows are intentionally held on the server; spoofed forwarded headers
-// are not consulted. Global caps also bound paid calls for this single-user app.
+// Die Zeitfenster gelten serverweit. Angaben aus weitergeleiteten Headern
+// ändern das gemeinsame Kontingent für kostenpflichtige Anfragen nicht.
 const limits = new Map();
 function limit(key, max, windowMs) {
   const now = Date.now();
@@ -483,6 +503,12 @@ function rateLimit(prefix, max, windowMs) {
   };
 }
 
+/**
+ * Ordnet Wger-Kategorien und Geräte dem lokalen Katalog zu. Bei fehlenden
+ * Metadaten helfen der Name und die verfügbaren Übersetzungen.
+ * @param {!Object} item Suchtreffer oder einzelner Wger-Datensatz.
+ * @return {?Object} Importvorschlag oder null bei zu kurzem Namen.
+ */
 export function mapWgerExercise(item) {
   const data = item.data ?? item;
   const translation =
@@ -572,6 +598,11 @@ function inferEquipment(name) {
   return "bodyweight";
 }
 
+/**
+ * Durchsucht den lokalen Katalog, wenn die externe Suche ausfällt.
+ * @param {string} query Suchtext aus dem Formular.
+ * @return {!Array<!Object>} Höchstens 24 Treffer im Format der Wger-Suche.
+ */
 export function offlineSearch(query) {
   const normalized = query.trim().toLowerCase();
   const aliases = {
@@ -620,7 +651,7 @@ externalRouter.get(
         });
     const query = (req.query.query ?? "").trim();
     try {
-      // The former /exercise/search/ endpoint was removed by Wger (HTTP 404).
+      // Wger hat den früheren Suchendpunkt /exercise/search/ entfernt.
       const url = new URL("https://wger.de/api/v2/exerciseinfo/");
       url.searchParams.set("name__search", query || "squat");
       url.searchParams.set("language", "2"); // English
@@ -692,6 +723,14 @@ function programSchema(input, catalog) {
   };
 }
 
+/**
+ * Prüft den Modellvorschlag gegen den verfügbaren Übungskatalog und die
+ * Belastungsgrenzen für jede Routine.
+ * @param {*} value Dekodierte Modellantwort.
+ * @param {!Object} input Geprüfte Wünsche zu Geräten, Ziel und Trainingstagen.
+ * @return {!Object} Plan mit serverseitig ergänzten Trainingsvorgaben.
+ * @throws {Error} Wenn der Plan nicht den Vorgaben entspricht.
+ */
 export function validateAIProgram(value, input) {
   if (
     !value ||
@@ -735,13 +774,13 @@ export function validateAIProgram(value, input) {
       )
         throw new Error("Invalid prescription");
       const config = prescription(exercise, input.goal);
-      // A linear progression has one fixed rep target; range prescriptions use double.
+      // Bei linearer Progression gilt ein festes Wiederholungsziel.
       if (
         config.progression_type === "linear" &&
         item.target_reps_min !== item.target_reps_max
       )
         config.progression_type = "double";
-      // Double progression needs room between minimum and maximum.
+      // Die doppelte Progression benötigt zwei verschiedene Grenzen.
       else if (
         config.progression_type === "double" &&
         item.target_reps_min === item.target_reps_max
@@ -823,8 +862,14 @@ async function generateWithOpenAI(input) {
   return validateAIProgram(JSON.parse(text), input);
 }
 
+/**
+ * Speichert fehlende Katalogeinträge und den gesamten Plan in einer
+ * gemeinsamen Transaktion.
+ * @param {!Object} specification Geprüfter Plan mit Übungen aus dem lokalen
+ *     Katalog.
+ * @return {!Object} Neu angelegtes Programm mit Datenbank-IDs.
+ */
 export function saveGeneratedProgram(specification) {
-  // New catalog entries and the entire program commit together, or not at all.
   return db.transaction(() => {
     const find = db.prepare(
       "SELECT * FROM exercises WHERE name = ? COLLATE NOCASE",
@@ -841,8 +886,8 @@ export function saveGeneratedProgram(specification) {
         if (!definition) throw new Error("Unknown generated exercise");
         let savedName = name;
         let existing = find.get(savedName);
-        // User-created exercises may share a name but have different equipment.
-        // Keep those intact and create a distinct correctly classified variation.
+        // Eine gleichnamige eigene Übung kann andere Geräte verwenden.
+        // In diesem Fall bleibt sie als eigenständige Variante erhalten.
         let suffix = 1;
         while (existing && existing.equipment !== definition.equipment) {
           savedName = `${name} (${definition.equipment}${suffix === 1 ? "" : ` ${suffix}`})`;
@@ -870,7 +915,7 @@ export function saveGeneratedProgram(specification) {
   })();
 }
 
-// Generated plans carry display metadata so the client can preview them.
+// Die Vorschau benötigt zusätzlich die Muskelgruppe und das Gerät.
 function previewProgram(specification) {
   return {
     ...specification,
@@ -887,9 +932,11 @@ function previewProgram(specification) {
 }
 
 /**
- * A preview travels through the client before it is saved, so it is validated
- * again as untrusted input: catalog exercises only and the same prescription
- * limits as the routine editor.
+ * Prüft den vom Browser zurückgeschickten Entwurf erneut. Die Vorschau kann
+ * vor dem Speichern verändert worden sein.
+ * @param {*} value Zur Übernahme eingereichter Plan.
+ * @return {{errors: !Object, data: (!Object|undefined)}} Feldfehler und bei
+ *     gültiger Eingabe der speicherbare Plan.
  */
 export function validateProgramDraft(value) {
   const errors = {};
@@ -991,7 +1038,7 @@ externalRouter.post(
       }
     }
     specification ??= generateRuleProgram(input);
-    // Nothing is stored yet: the client shows a preview and saves it explicitly.
+    // Erst die ausdrückliche Bestätigung der Vorschau speichert den Plan.
     return res.json({
       draft: previewProgram(specification),
       source,

@@ -22,6 +22,13 @@ const EXAMPLES = [
 ];
 const STEPS = ["Ziel und Trainingstage werden ausgewertet …", "Übungen werden nach Ausrüstung gewählt …", "Sätze und Progressionsregeln werden festgelegt …"];
 
+/**
+ * Fordert zunächst einen Plan zur Vorschau an. Erst die Bestätigung
+ * übermittelt den Entwurf zur Speicherung.
+ * @param {!Object} props Aktive Sitzung und Aktionen zum Aktualisieren,
+ *     Benachrichtigen und Wechseln in die Programmübersicht.
+ * @return {!React.ReactElement}
+ */
 export default function AiRoutineGenerator({ refresh, notify, activeWorkout, onSaved }) {
   const [form, setForm] = useState({ goal: "muscle", daysPerWeek: 3, equipment: "all", prompt: "" });
   const [touched, setTouched] = useState(false);

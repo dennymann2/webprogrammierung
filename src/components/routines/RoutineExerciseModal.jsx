@@ -32,7 +32,13 @@ const FIELD_LABELS = {
 const toValues = (config = {}) =>
   Object.fromEntries(Object.keys(defaults).map((key) => [key, String(config[key] ?? defaults[key])]));
 
-/** Starting values for a newly added exercise: reuse the program's existing prescription if any. */
+/**
+ * Übernimmt eine bereits im Programm vorhandene Vorgabe. Bei neuen Übungen
+ * entscheidet die Geräteart über das Startgewicht.
+ * @param {?Object} exercise Gewählte Katalogübung.
+ * @param {?Object} program Programm, in dem die Routine liegt.
+ * @return {!Object<string, string>} Anfangswerte für die Eingabefelder.
+ */
 function startValues(exercise, program) {
   const existing = program?.routines.flatMap((routine) => routine.exercises).find((item) => item.exercise_id === exercise?.id);
   if (existing) return toValues(existing);
@@ -40,7 +46,12 @@ function startValues(exercise, program) {
   return toValues(exercise?.equipment === "barbell" ? { ...defaults, current_weight: exercise.bar_weight || 20 } : defaults);
 }
 
-/** Touched fields, submit attempts and server errors for one form. */
+/**
+ * Zeigt lokale Feldfehler nach der ersten Bearbeitung oder dem Absenden. Eine
+ * Korrektur entfernt nur den Serverfehler des betroffenen Felds.
+ * @return {!Object} Formularstatus und Aktionen zum Prüfen und Anzeigen von
+ *     Fehlern.
+ */
 function useFeedback() {
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -51,7 +62,7 @@ function useFeedback() {
     setServer,
     visible: (path, clientError) => ((submitted || touched[path]) && clientError) || server?.errors?.[path] || null,
     touch: (path) => {
-      // A new rule re-checks the rep range immediately (Double needs min < max).
+      // Ein Wechsel der Regel kann den Wiederholungsbereich ungültig machen.
       const linked = path.endsWith("progression_type") ? path.replace(/progression_type$/, "target_reps_max") : null;
       setTouched((current) => (current[path] && (!linked || current[linked]) ? current : { ...current, [path]: true, ...(linked ? { [linked]: true } : {}) }));
       setServer((current) => {
@@ -68,6 +79,13 @@ function focusFirstInvalid(container) {
   requestAnimationFrame(() => container?.querySelector('[aria-invalid="true"]')?.focus());
 }
 
+/**
+ * Wählt je nach Bearbeitungsmodus das Formular für einen Trainingstag, eine
+ * Übung oder eine einzelne Progressionsregel.
+ * @param {!Object} props Modus, aktuelles Programm, ausgewählte Vorgabe,
+ *     Katalog und Aktionen zum Aktualisieren, Benachrichtigen und Schließen.
+ * @return {!React.ReactElement}
+ */
 export default function RoutineExerciseModal({ mode, program, routine, config, catalog, refresh, notify, onClose }) {
   const [kind, setKind] = useState(mode === "create" ? "routine" : mode);
   const titles = {
@@ -91,6 +109,13 @@ export default function RoutineExerciseModal({ mode, program, routine, config, c
   );
 }
 
+/**
+ * Bringt die Fehlermeldungen der API nach dem Absenden in den sichtbaren
+ * Bereich.
+ * @param {!Object} props Fehlerobjekt und optionale Übersetzung der Feldpfade
+ *     in Bezeichnungen.
+ * @return {?React.ReactElement}
+ */
 export function ServerErrorBanner({ error, describe = (path) => path }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -154,7 +179,12 @@ function SelectField({ id, label, value, error, onChange, children }) {
   );
 }
 
-/** All prescription inputs plus the live rule preview. `error(field)` returns the visible message. */
+/**
+ * Verknüpft die Trainingsvorgaben mit der Vorschau der aktuellen Regel.
+ * @param {!Object} props ID-Präfix, Feldwerte, Änderungsfunktion und
+ *     Fehlerabfrage pro Feld.
+ * @return {!React.ReactElement}
+ */
 function ProgressionFields({ idPrefix, values, onChange, error }) {
   const input = (field, label, extra = {}) => (
     <ValidatedInput id={`${idPrefix}-${field}`} label={label} value={values[field]} error={error(field)} onChange={(value) => onChange(field, value)} {...extra} />
@@ -242,7 +272,7 @@ function RoutineForm({ routine, program, catalog, refresh, notify, onClose }) {
     event.preventDefault();
     feedback.submit();
     if (Object.keys(errors).length) {
-      // Reveal collapsed exercises that contain errors before focusing the first one.
+      // Fehlerhafte Abschnitte vor dem Fokussieren des ersten Felds öffnen.
       setOpen((current) => new Set([...current, ...items.filter((_, index) => Object.keys(errors).some((key) => key.startsWith(`exercises.${index}.`))).map((item) => item.exercise_id)]));
       focusFirstInvalid(formRef.current);
       return;

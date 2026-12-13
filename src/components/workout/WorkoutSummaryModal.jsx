@@ -8,7 +8,14 @@ import "./workout-dialogs.css";
 const kg = (value) => formatKg(value);
 const trends = { increase: "up", deload: "down", maintain: "flat" };
 
-/** "+2,5 kg" / "−10 %" / "±0" plus the server's reason, without trailing period. */
+/**
+ * Formatiert die tatsächliche Gewichtsänderung und entfernt den abschließenden
+ * Punkt der Begründung für die kompakte Anzeige.
+ * @param {!Object} change Serverentscheidung mit altem und neuem Gewicht in
+ *     kg.
+ * @return {{delta: string, reason: string, trend: string}} Differenz mit
+ *     Vorzeichen, Begründung und Richtung.
+ */
 export function progressionDetail(change) {
   const delta = Number(change.newWeight) - Number(change.oldWeight);
   const reason = String(change.reason ?? "").replace(/\.$/, "");
@@ -16,7 +23,13 @@ export function progressionDetail(change) {
   return { delta: `${sign}${formatKg(Math.abs(delta))} kg`, reason, trend: trends[change.action] ?? "flat" };
 }
 
-/** Post-training report: volume leads, then records, then next training's weights. */
+/**
+ * Zeigt nach dem Speichern Trainingsvolumen, persönliche Rekorde und die vom
+ * Server berechneten Gewichtsänderungen.
+ * @param {{summary: !Object, onClose: function()}} props Abschlussbericht und
+ *     Aktion zum Schließen.
+ * @return {!React.ReactElement}
+ */
 export default function WorkoutSummaryModal({ summary, onClose }) {
   const workout = summary.workout ?? summary;
   const working = (workout.sets ?? []).filter((set) => set.set_type !== "warmup");

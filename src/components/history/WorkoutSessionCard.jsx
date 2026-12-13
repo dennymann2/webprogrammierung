@@ -7,7 +7,13 @@ const SET_TYPES = { warmup: "Warm-up", working: "Arbeitssatz", amrap: "AMRAP", d
 
 const formatSet = (set) => (set.weight > 0 ? `${set.completed_reps} × ${number(set.weight)} kg` : `${set.completed_reps} Wdh.`);
 
-/** Detaillierte Session-Card: Kopfzeile, drei Kennzahlen, beste Sätze je Übung und alle Sätze zum Aufklappen. */
+/**
+ * Zeigt die besten Sätze eines Trainings und macht das vollständige
+ * Satzprotokoll aufklappbar.
+ * @param {{workout: !Object, highlighted: (boolean|undefined)}} props
+ *     Abgeschlossenes Training und optionale Hervorhebung bei direktem Aufruf.
+ * @return {!React.ReactElement}
+ */
 export default function WorkoutSessionCard({ workout, highlighted = false }) {
   const summary = useMemo(() => summarizeWorkout(workout), [workout]);
   const completed = new Date(workout.completed_at);

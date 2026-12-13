@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Spielt Trainingsaktionen und das Wiederherstellen
+ * gespeicherter Sitzungen nach. Der Integrationstest vergleicht den lokalen
+ * Abschluss mit der API.
+ */
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cycleSet, emptyRestTimer, hydrateWorkoutState, initialState, serializeWorkoutSession, workoutReducer } from "../src/context/workoutReducer.js";
@@ -208,7 +214,7 @@ test("successful completion updates history, next routine, weights and summary w
   assert.equal(saved.programs[0].next_routine_index, 1);
   assert.equal(saved.programs[0].routines[0].exercises[0].current_weight, 82.5);
   assert.equal(saved.routines[0].exercises[0].current_weight, 82.5);
-  // Workout B shares the identical linear squat, so it moves with Workout A.
+  // Für die gleiche lineare Kniebeuge gilt das neue Gewicht auch in Einheit B.
   assert.equal(saved.routines[1].exercises[0].current_weight, 82.5);
   assert.equal(saved.programs[0].routines[1].exercises[0].current_weight, 82.5);
   const replayed = reduce(saved, "COMPLETE_WORKOUT_SUCCESS", response);
@@ -272,7 +278,7 @@ test("cancel removes only the active session and timer", () => {
 });
 
 test("reducer sessions complete against the real API and match authoritative progression", async () => {
-  // A separate in-memory database makes this test safe for existing personal data.
+  // Die Datenbank im Arbeitsspeicher hält persönliche Trainingsdaten getrennt.
   process.env.GAINMASTER_DB_PATH = ":memory:";
   process.env.OPENAI_API_KEY = "";
   const { default: app } = await import("../server/index.js");
@@ -295,7 +301,7 @@ test("reducer sessions complete against the real API and match authoritative pro
         if (set.setType !== "warmup") state = reduce(state, "CYCLE_SET_STATUS", { exerciseIndex, setIndex });
       }
     }
-    // Simulate a browser refresh immediately before saving the final session.
+    // Unmittelbar vor dem Speichern einen Seitenaufruf simulieren.
     const restored = hydrateWorkoutState(JSON.parse(JSON.stringify(state)), null, now + 1000);
     const body = serializeWorkoutSession(restored.activeSession);
     const response = await fetch(`${baseUrl}/workouts/complete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

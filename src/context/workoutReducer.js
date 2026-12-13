@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Verarbeitet Aktionen einer Trainingssitzung. Zeit und IDs
+ * stammen aus den Aktionen, damit derselbe Ausgangszustand und dieselbe Aktion
+ * reproduzierbare Ergebnisse liefern.
+ */
+
 import { sharesProgression } from "../../server/progression.js";
 
 export const WORKOUT_STORAGE_KEY = "gainmaster.workout.v2";
@@ -36,9 +42,11 @@ const totalSetCount = (session) => session.exercises.reduce((total, exercise) =>
 const completedStatus = (reps, target) => reps === null ? "pending" : reps >= target ? "success" : "fail";
 
 /**
- * Tipp auf eine Satzzelle: offen → Ziel erreicht → eine Wiederholung weniger
- * … → 0 → wieder offen. Wird vom echten Tracker und vom Beispiel auf der
- * Startseite gemeinsam genutzt, damit sich beide identisch verhalten.
+ * Setzt beim ersten Tippen die Zielzahl und zieht danach je eine Wiederholung
+ * ab. Nach null wird der Satz wieder geöffnet. Training und Demo verwenden
+ * dieselbe Reihenfolge.
+ * @param {!Object} set Satz mit Ziel, Ergebnis und Status.
+ * @return {!Object} Kopie des Satzes mit aktualisiertem Ergebnis und Status.
  */
 export function cycleSet(set) {
   const targetReps = numeric(set.targetReps, 5, 1, 100, true);
@@ -75,7 +83,13 @@ function startTimer(seconds, mode, now, exerciseId = null) {
   return exerciseId == null ? timer : { ...timer, exerciseId };
 }
 
-/** Timerzustand zum Zeitpunkt `now`; aufgerundet, damit „0:00“ erst beim echten Ende erscheint. */
+/**
+ * Bestimmt die Restzeit aus dem absoluten Endzeitpunkt. Aufrunden verhindert,
+ * dass die Anzeige vor Ablauf der Pause auf null springt.
+ * @param {?Object} timer Gespeicherter Pausenzustand.
+ * @param {number} now Aktueller Zeitpunkt in Millisekunden seit 1970.
+ * @return {!Object} Aktualisierter Timer mit Restzeit in Sekunden.
+ */
 export function timerAt(timer, now) {
   if (!timer?.isRunning || !Number.isFinite(timer.endsAt)) return { ...emptyRestTimer, mode: timer?.mode === "fail" ? "fail" : "success" };
   const remainingSec = Math.max(0, Math.ceil((timer.endsAt - now) / 1000));
@@ -97,15 +111,12 @@ function uniqueSetId(exercise, prefix) {
 }
 
 /**
- * Reducer für useReducer: (alter Zustand, Aktion) → neuer Zustand.
- *
- * Er ist bewusst rein: kein Date.now(), keine Zufalls-IDs, kein localStorage.
- * Zeit und IDs liefert der Provider in der Aktion mit (siehe WorkoutContext),
- * damit Tests jede Aktionsfolge exakt nachspielen können. Jeder Fall gibt ein
- * neues Objekt zurück und verändert den alten Zustand nie (Immutabilität) –
- * nur so erkennt React per Referenzvergleich, dass neu gerendert werden muss.
- * Ändert eine Aktion nichts, wird derselbe `state` zurückgegeben; React
- * überspringt dann das Rendern.
+ * Wendet eine Aktion an, ohne den bisherigen Zustand zu verändern. Bei
+ * unverändertem Inhalt bleibt auch die Objektreferenz erhalten.
+ * @param {!Object} state Bisheriger Trainingszustand.
+ * @param {!Object} action Aktion mit Typ und gegebenenfalls Nutzdaten und
+ *     Zeitstempel.
+ * @return {!Object} Zustand nach der Aktion.
  */
 export function workoutReducer(state, action) {
   const payload = action.payload ?? {};
@@ -293,7 +304,15 @@ export function workoutReducer(state, action) {
   }
 }
 
-/** Liest den nicht vertrauenswürdigen Browserspeicher, inklusive des alten flachen Satzformats. */
+/**
+ * Prüft die Daten aus dem Browserspeicher und übernimmt bei Bedarf das ältere,
+ * flache Satzformat. Abgelaufene oder unbrauchbare Sitzungen werden verworfen.
+ * @param {*} saved Gelesener Stand im aktuellen Format.
+ * @param {*=} legacy Optionaler Stand vor der Formatumstellung.
+ * @param {number=} now Vergleichszeit in Millisekunden seit 1970.
+ * @return {!Object} Anfangszustand mit der gegebenenfalls wiederhergestellten
+ *     Sitzung und der verbleibenden Pause.
+ */
 export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   const base = { ...initialState, restTimer: { ...emptyRestTimer } };
   const source = isObject(saved?.activeSession) ? saved.activeSession : null;
@@ -350,8 +369,15 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   };
 }
 
-
-/** Die Progression berechnet allein der Server; er erwartet abgeschlossene Sätze in snake_case. */
+/**
+ * Bereitet den Trainingsabschluss für die API vor. Offene Sätze entfallen,
+ * erfasste Fehlversuche mit null Wiederholungen bleiben erhalten. Die
+ * ursprüngliche Satznummer bleibt auch bei Lücken bestehen.
+ * @param {?Object} session Laufende Sitzung mit Übungen und Sätzen.
+ * @return {!Object} Anfragedaten mit gleichbleibender Anfrage-ID für
+ *     Wiederholungen.
+ * @throws {Error} Wenn die Sitzung fehlt oder noch Arbeitssätze ausstehen.
+ */
 export function serializeWorkoutSession(session) {
   if (!session) throw new Error("Es läuft gerade kein Training.");
   for (const exercise of session.exercises) {

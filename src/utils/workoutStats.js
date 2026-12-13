@@ -1,11 +1,8 @@
 /**
- * Reine Auswertungsfunktionen für Verlauf (/history) und Statistik (/analytics).
- *
- * Alles hier ist bewusst frei von React: Die Seiten rufen die Funktionen in
- * useMemo auf, und die Tests in tests/workout-stats.test.js prüfen dieselben
- * Funktionen ohne Browser. Eingabe sind immer die Workouts aus /api/bootstrap
- * (inklusive `sets`), es werden keine zusätzlichen Serverabfragen benötigt.
+ * @fileoverview Wertet den geladenen Trainingsverlauf für Kalender und
+ * Statistik aus. Die Auswertungen benötigen keine weiteren API-Aufrufe.
  */
+
 import { localDay } from "../lib.js";
 import { estimateOneRepMax } from "./workoutMath.js";
 
@@ -15,25 +12,35 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const MUSCLE_GROUPS = Object.freeze(["Chest", "Back", "Legs", "Shoulders", "Arms", "Core"]);
 
 /**
- * Ein Arbeitssatz ist jeder Satz außer dem Aufwärmen, in dem tatsächlich
- * Wiederholungen geschafft wurden. Fehlversuche mit 0 Wiederholungen bewegen
- * kein Gewicht und würden 1RM, Volumen und Satzzählung verfälschen.
+ * Schließt Aufwärmsätze und Versuche ohne Wiederholung von der
+ * Leistungsstatistik aus.
+ * @param {!Object} set Gespeicherter Satz.
+ * @return {boolean} Ob der Satz zur Leistungsstatistik beiträgt.
  */
 export const isWorkSet = (set) => set.set_type !== "warmup" && set.completed_reps > 0;
 
-/** Lokaler Kalendertag "YYYY-MM-DD" – nicht UTC, sonst rutschen späte Trainings auf den Folgetag. */
+/**
+ * Bestimmt den lokalen Kalendertag, damit ein Wechsel des UTC-Datums das
+ * Training nicht in einen anderen Tag verschiebt.
+ * @param {(string|number|!Date)} d Zeitpunkt des Trainingsabschlusses.
+ * @return {string} Lokaler Tag im Format YYYY-MM-DD.
+ */
 export const dayKey = localDay;
 
-/** Chronologisch aufsteigend; bei identischem Zeitstempel entscheidet die ID. */
+/**
+ * Sortiert Trainings nach Abschlusszeit und bei Gleichstand nach ID.
+ * @param {!Array<!Object>=} workouts Abgeschlossene Trainings mit Sätzen.
+ * @return {!Array<!Object>} Neue Liste mit dem ältesten Training zuerst.
+ */
 export const chronological = (workouts = []) =>
   [...workouts].sort((a, b) => new Date(a.completed_at) - new Date(b.completed_at) || a.id - b.id);
 
 /**
- * Bester Satz einer Übung innerhalb einer Einheit.
- * Verglichen wird über das geschätzte 1RM, damit 8 × 60 kg und 5 × 65 kg
- * fair gegeneinander antreten. Bei Gleichstand gewinnt das höhere Gewicht,
- * danach die höhere Wiederholungszahl. Körpergewichtsübungen (0 kg) haben
- * alle ein 1RM von 0 – dort entscheidet allein die Wiederholungszahl.
+ * Vergleicht Arbeitssätze nach geschätztem Maximalgewicht. Bei Gleichstand
+ * entscheiden Gewicht und dann Wiederholungszahl. So bleiben auch Übungen ohne
+ * Zusatzgewicht vergleichbar.
+ * @param {!Array<!Object>=} sets Protokollierte Sätze einer Übung.
+ * @return {?Object} Bester Satz oder null ohne auswertbaren Satz.
  */
 export function bestSet(sets = []) {
   let best = null;
@@ -48,10 +55,12 @@ export function bestSet(sets = []) {
 }
 
 /**
- * Fasst ein Workout für die Session-Card zusammen: Übungen in der Reihenfolge
- * ihres ersten Satzes, jeweils mit bestem Satz, Anzahl Arbeitssätze und der
- * Information, ob in dieser Einheit ein PR gefallen ist. `is_pr` setzt der
- * Server beim Speichern (siehe server/index.js), hier wird es nur gelesen.
+ * Gruppiert die Sätze nach dem ersten Auftreten der Übung. Die Gesamtzahl
+ * enthält auch protokollierte Fehlversuche. Die Rekordmarkierung stammt vom
+ * Server.
+ * @param {!Object} workout Abgeschlossenes Training mit Satzprotokoll.
+ * @return {!Object} Übungsübersicht mit besten Sätzen, Satzzahlen und
+ *     Rekorden.
  */
 export function summarizeWorkout(workout) {
   const byExercise = new Map();
@@ -81,9 +90,11 @@ export function summarizeWorkout(workout) {
 }
 
 /**
- * Tageszusammenfassung für die Activity-Heatmap. `level` (1–4) skaliert die
- * Farbintensität relativ zum volumenstärksten Trainingstag der gesamten
- * Historie, damit dieselbe Farbe in jedem Monat dieselbe Belastung bedeutet.
+ * Skaliert die Farbintensität jedes Tages relativ zum höchsten Tagesvolumen
+ * der gesamten Historie. Damit sind verschiedene Monate vergleichbar.
+ * @param {!Array<!Object>=} workouts Abgeschlossene Trainings mit Sätzen.
+ * @return {!Map<string, !Object>} Anzahl, Volumen, Trainings-IDs und Farbstufe
+ *     je lokalem Datum.
  */
 export function activityByDay(workouts = []) {
   const days = new Map();
@@ -102,8 +113,10 @@ export function activityByDay(workouts = []) {
 }
 
 /**
- * Monatsraster mit Wochenbeginn Montag. Liefert immer volle Wochen; Tage
- * außerhalb des Monats sind `null`, damit das Grid sauber ausgerichtet bleibt.
+ * Erzeugt vollständige Kalenderwochen mit Montag als erstem Wochentag.
+ * @param {!Date} month Beliebiges lokales Datum im gewünschten Monat.
+ * @return {!Array<?Date>} Kalendertage mit null für Felder außerhalb des
+ *     Monats.
  */
 export function monthGrid(month) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -117,13 +130,13 @@ export function monthGrid(month) {
 }
 
 /**
- * Verlauf einer Übung über alle Workouts, chronologisch – eine Zeile pro
- * Einheit mit den drei Diagramm-Metriken:
- * - estimated1RM: bestes Epley-1RM der Einheit
- * - workingWeight: schwerstes Arbeitsgewicht (Topsatz) der Einheit
- * - volume: Σ Gewicht × Wiederholungen aller Arbeitssätze dieser Übung
- * Einheiten ohne Arbeitssatz mit Gewicht werden übersprungen, sonst fiele die
- * Kurve bei einem verpassten Training auf 0.
+ * Berechnet pro Training das beste geschätzte Maximalgewicht, das höchste
+ * Arbeitsgewicht und das Gesamtvolumen der Übung. Einheiten ohne gewerteten
+ * Satz mit Zusatzgewicht entfallen, damit Trainingspausen die Kurve nicht auf
+ * null ziehen.
+ * @param {!Array<!Object>} workouts Abgeschlossene Trainings mit Sätzen.
+ * @param {number} exerciseId ID der Übung im Katalog.
+ * @return {!Array<!Object>} Messpunkte in zeitlich aufsteigender Reihenfolge.
  */
 export function exerciseSessions(workouts, exerciseId) {
   const sessions = [];
@@ -147,14 +160,14 @@ export function exerciseSessions(workouts, exerciseId) {
 }
 
 /**
- * Kennzahlen der vier KPI-Karten. Erwartet die Ausgabe von exerciseSessions.
- * - Geschätztes 1RM (Epley): round(w · (1 + r / 30)), Maximum aller Arbeitssätze
- * - Max Weight: max(w)
- * - Bestes Satz-Volumen: max(w · r) eines einzelnen Satzes
- * - Progression: aktuelles Arbeitsgewicht und Trend in % über `windowDays`.
- *   Basis ist die letzte Einheit vor Beginn des Fensters; gibt es keine, die
- *   erste Einheit im Fenster. So misst der Trend echte vier Wochen, auch wenn
- *   am Stichtag selbst nicht trainiert wurde.
+ * Ermittelt die Rekorde einer Übung und den Trend des Arbeitsgewichts. Als
+ * Vergleich dient die letzte Einheit vor dem Zeitfenster, ersatzweise die
+ * erste darin. Ohne zweiten Messpunkt bleibt der Trend null.
+ * @param {!Array<!Object>} workouts Abgeschlossene Trainings mit Sätzen.
+ * @param {number} exerciseId ID der Übung im Katalog.
+ * @param {!Object=} options Stichtag now in Millisekunden seit 1970 und
+ *     Fensterlänge windowDays in Tagen, standardmäßig 28.
+ * @return {?Object} Verlauf, Rekorde und Trend oder null ohne Messpunkte.
  */
 export function exerciseKpis(workouts, exerciseId, { now = Date.now(), windowDays = 28 } = {}) {
   const sessions = exerciseSessions(workouts, exerciseId);
@@ -195,11 +208,15 @@ export function exerciseKpis(workouts, exerciseId, { now = Date.now(), windowDay
 }
 
 /**
- * Arbeitssätze je Muskelgruppe in den letzten `days` Tagen. Die Muskelgruppe
- * stammt aus dem Übungskatalog, weil set_logs nur ID und Namen speichert.
- * Alle sechs Gruppen werden immer zurückgegeben (auch mit 0), damit Lücken im
- * Trainingsplan sichtbar werden. Sortiert absteigend nach Sätzen; bei
- * Gleichstand gilt die feste Reihenfolge aus MUSCLE_GROUPS.
+ * Ordnet Arbeitssätze anhand des Übungskatalogs den Muskelgruppen zu. Gruppen
+ * ohne Sätze bleiben sichtbar. Bei Gleichstand gilt die Reihenfolge aus
+ * MUSCLE_GROUPS.
+ * @param {!Array<!Object>} workouts Abgeschlossene Trainings mit Sätzen.
+ * @param {!Array<!Object>} exercises Katalog mit ID und Muskelgruppe.
+ * @param {!Object=} options Stichtag now in Millisekunden seit 1970 und
+ *     Zeitraum days in Tagen, standardmäßig 30.
+ * @return {{rows: !Array<!Object>, total: number}} Nach Satzzahl absteigend
+ *     sortierte Gruppen mit Anteilen und Gesamtzahl der Sätze.
  */
 export function muscleGroupBreakdown(workouts, exercises, { now = Date.now(), days = 30 } = {}) {
   const groupOf = new Map(exercises.map((exercise) => [exercise.id, exercise.muscle_group]));
@@ -220,9 +237,12 @@ export function muscleGroupBreakdown(workouts, exercises, { now = Date.now(), da
 }
 
 /**
- * „Schöne“ Achsenwerte (1, 2, 2,5 oder 5 × 10^n) für das SVG-Diagramm.
- * Der Bereich wird nach außen auf ganze Schritte gerundet, damit die oberste
- * und unterste Gitterlinie die Datenpunkte immer einschließen.
+ * Erweitert den Wertebereich auf gut lesbare Achsenschritte, die alle
+ * Messpunkte einschließen.
+ * @param {number} min Kleinster Messwert.
+ * @param {number} max Größter Messwert.
+ * @param {number=} count Angestrebte Anzahl der Intervalle.
+ * @return {!Array<number>} Aufsteigende Werte für die Gitterlinien.
  */
 export function niceTicks(min, max, count = 4) {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
@@ -242,7 +262,11 @@ export function niceTicks(min, max, count = 4) {
   return ticks;
 }
 
-/** Dauer in Sekunden → "48 Min." bzw. "1 Std. 05 Min.". */
+/**
+ * Formatiert die Trainingsdauer für die Verlaufsansicht.
+ * @param {number} seconds Dauer in Sekunden.
+ * @return {string} Minuten und gegebenenfalls Stunden.
+ */
 export function formatDuration(seconds) {
   const minutes = Math.max(0, Math.round((Number(seconds) || 0) / 60));
   if (minutes < 60) return `${minutes} Min.`;

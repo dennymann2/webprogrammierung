@@ -4,6 +4,11 @@ import React, { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, knowledgeTopicNames, sourceTypeNames } from "../lib";
 
+/**
+ * Durchsucht die geladenen Wissenstexte und Quellen nach Stichwort und Thema.
+ * Verknüpfte Übungen ermöglichen den direkten Aufruf des Modells.
+ * @return {!React.ReactElement}
+ */
 export default function KnowledgePage() {
   const { exercises } = useWorkout();
   const byId = new Map(exercises.map(exercise => [exercise.id, exercise]));

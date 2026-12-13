@@ -6,8 +6,11 @@ import { dayKey, monthGrid } from "../../utils/workoutStats";
 const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 /**
- * Activity Heatmap: Monatsraster, in dem jeder Trainingstag in der Signalfarbe
- * erscheint. Die Intensität (Stufe 1–4) zeigt das bewegte Volumen des Tages.
+ * Stellt das Trainingsvolumen je Kalendertag in vier Intensitätsstufen dar.
+ * Die Auswahl eines Tages filtert den Verlauf auf der übergeordneten Seite.
+ * @param {!Object} props Angezeigter Monat, Aktivität nach lokalem Datum,
+ *     Tagesauswahl und Aktionen zur Navigation.
+ * @return {!React.ReactElement}
  */
 export default function ActivityCalendar({ month, onMonthChange, activity, selectedDay, onSelectDay, onShowAll, onToday }) {
   const today = dayKey(new Date());

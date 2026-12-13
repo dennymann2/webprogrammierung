@@ -1,4 +1,4 @@
-/* Contents of the training dialogs: set inspector, summary, plate and warm-up calculator. Tokens only. */
+/* Satzbearbeitung, Trainingsbericht, Scheibenrechner und Aufwärmsätze. */
 .li-inspector { display: grid; gap: var(--li-space-6); }
 .li-inspector__weight { width: 5ch; padding: 0; border: 0; background: transparent; text-align: right; color: var(--li-color-text-max); font-family: inherit; -moz-appearance: textfield; appearance: textfield; }
 .li-inspector__weight::-webkit-inner-spin-button, .li-inspector__weight::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

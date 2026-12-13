@@ -16,7 +16,18 @@ const weekDayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const reps = (exercise) =>
   exercise.target_reps_min === exercise.target_reps_max ? exercise.target_reps_min : `${exercise.target_reps_min}–${exercise.target_reps_max}`;
 
-/** Wie viel schwerer als beim letzten Training dieser Übung (auch über geteilte Progression). */
+/**
+ * Ermittelt die letzte Steigerung auch bei gemeinsamem Arbeitsgewicht. Ohne
+ * passenden Abschlussbericht dient das letzte eindeutige Satzgewicht als
+ * Vergleich.
+ * @param {!Object} exercise Aktuelle Übungsvorgabe.
+ * @param {!Object} routine Nächste Routine.
+ * @param {!Array<!Object>} routines Routinen desselben Programms.
+ * @param {!Array<!Object>} history Trainings mit dem neuesten zuerst.
+ * @param {?Object} summary Letzter Abschlussbericht, falls vorhanden.
+ * @return {?number} Positive Differenz in kg oder null ohne eindeutige
+ *     Steigerung.
+ */
 function latestIncrease(exercise, routine, routines, history, summary) {
   const linked = new Set([routine.id, ...routines
     .filter((other) => other.exercises.some((config) => sharesProgression(config, exercise)))
@@ -48,6 +59,11 @@ function readGuideOpen() {
   }
 }
 
+/**
+ * Zeigt den nächsten Trainingstag, die Wochenbilanz und den Einstieg in die
+ * interaktive Anleitung.
+ * @return {!React.ReactElement}
+ */
 export default function HomeDashboard() {
   const { programs = [], history = [], activeSession, lastWorkoutSummary, dispatch, loading } = useWorkout();
   const navigate = useNavigate();
@@ -198,7 +214,11 @@ export default function HomeDashboard() {
 
 const demoInitialSet = { targetReps: 5, completedReps: null, status: "pending" };
 
-/** Echte Satzzelle mit derselben Logik wie im Training – nur ohne Speichern. */
+/**
+ * Demonstriert die Satzeingabe mit der Logik des Trainings. Satz und Pause
+ * bleiben lokal und verändern die laufende Sitzung nicht.
+ * @return {!React.ReactElement}
+ */
 function OneTapDemo() {
   const [set, setSet] = useState(demoInitialSet);
   const [deadline, setDeadline] = useState(null);
@@ -239,7 +259,11 @@ function OneTapDemo() {
   );
 }
 
-/** Progressionsregel mit den echten Werten der nächsten Übung. */
+/**
+ * Erklärt die nächste Gewichtsänderung anhand der aktuellen Trainingsvorgabe.
+ * @param {!Object} props Beispielübung mit Progressionsregel.
+ * @return {!React.ReactElement}
+ */
 function ProgressionGuide({ exercise }) {
   const config = exercise || { name: "Beispiel", target_sets: 5, target_reps_min: 5, target_reps_max: 5, weight_increment: 2.5, deload_threshold: 2, deload_percent: 10, progression_type: "linear" };
   const manual = config.progression_type === "none";

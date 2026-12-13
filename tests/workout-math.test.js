@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Prüft Rundung, Aufwärmsätze und Scheibenbelegung. Eine
+ * unabhängige Referenzrechnung kontrolliert die Anzahl der Scheiben.
+ */
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculatePlates, formatCountdown, generateWarmupSets, progressionRuleLabel, roundToStep } from "../src/utils/workoutMath.js";

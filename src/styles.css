@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
-/* Tailwind v4 helpers: bg-accent, text-accent, border-accent, ring-accent,
-   bg-accent-soft, text-accent-ink, font-mono and tabular-nums. */
+/* Verknüpft die Tailwind-Hilfsklassen mit den Projektfarben und Schriften. */
 @theme inline {
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
@@ -33,7 +32,7 @@
 * {
   box-sizing: border-box;
 }
-/* Element defaults sit in the base layer so Tailwind utilities can override them. */
+/* Die Basisebene lässt sich durch Tailwind-Hilfsklassen überschreiben. */
 @layer base {
 body {
   margin: 0;

@@ -1,14 +1,14 @@
-/* Statistik: Übungsauswahl, KPI-Bento, SVG-Verlauf, Muskelgruppen. */
+/* Übungsauswahl, Kennzahlen, Verlauf und Muskelgruppen */
 .analytics-page { display: flex; flex-direction: column; gap: 20px; }
 .analytics-page > .page-title { margin-bottom: 10px; }
 
-/* Pill-Bar: auf schmalen Displays horizontal scrollbar statt umbrechend. */
+/* Die Auswahl bleibt auf schmalen Bildschirmen horizontal scrollbar. */
 .exercise-pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: thin; }
 .exercise-pills button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
 .exercise-pills button:hover { color: var(--text); border-color: #3f3f46; }
 .exercise-pills button.active { background: var(--accent); border-color: var(--accent); color: #09090b; }
 
-/* KPI-Bento: die 1RM-Karte ist die Hauptkennzahl und bekommt die Akzentfläche. */
+/* Das geschätzte Maximalgewicht erhält als Hauptkennzahl die Akzentfarbe. */
 .kpi-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .kpi-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 18px 18px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
 .kpi-card.is-hero { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface) 70%); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -43,7 +43,7 @@
 .progress-fill-top { stop-color: var(--accent); stop-opacity: .34; }
 .progress-fill-bottom { stop-color: var(--accent); stop-opacity: 0; }
 .progress-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-/* Chromium/Firefox animieren den Wechsel zwischen den Metriken; andere Browser springen einfach. */
+/* Browser mit Unterstützung für den Übergang animieren den Messwertwechsel. */
 .progress-line, .progress-area { transition: d .35s ease; }
 .progress-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; transition: r .12s ease; pointer-events: none; }
 .progress-dot.is-active { stroke-width: 3; }

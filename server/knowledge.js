@@ -1,14 +1,10 @@
 /**
- * Pausenwissen: Lernkarten mit verteilter Wiederholung (Leitner-System).
- *
- * Jede Karte steht in einer Stufe von 1 bis 5. Richtig beantwortet steigt sie
- * eine Stufe und kommt erst nach einer längeren Pause wieder, falsch beantwortet
- * fällt sie auf Stufe 1 zurück und ist am nächsten Tag wieder fällig. Stufe 5
- * heißt „sicher“: viermal in Folge richtig, mit wachsendem Abstand.
- *
- * Wie progression.js ist dieses Modul rein: keine Datenbank, keine Uhr. Zeit und
- * Daten liefert der Aufrufer, damit Tests jeden Fall exakt nachstellen können.
+ * @fileoverview Berechnet die Wiederholungen im Leitner-System. Richtige
+ * Antworten verlängern den Abstand bis zur nächsten Frage. Nach einem Fehler
+ * ist die Karte am Folgetag wieder fällig. Zeitpunkte und Lernstände liefert
+ * der Aufrufer.
  */
+
 export const KNOWLEDGE_TOPICS = ["progression", "hypertrophy", "strength", "technique", "recovery"];
 export const KNOWLEDGE_CONTEXTS = ["rest", "rest_fail", "library"];
 export const SOURCE_TYPES = ["meta_analysis", "study", "position_stand", "textbook"];
@@ -19,14 +15,32 @@ export const CARDS_PER_TRAINING = 5;
 export const INTERVAL_DAYS = Object.freeze({ 1: 1, 2: 2, 3: 4, 4: 8, 5: 16 });
 const DAY_MS = 86400000;
 
-/** Neue Stufe nach einer Antwort. Eine neue Karte (box null) zählt wie Stufe 1. */
+/**
+ * Erhöht bei richtiger Antwort die Lernstufe bis zur Höchststufe. Ein Fehler
+ * setzt die Karte auf Stufe 1 zurück.
+ * @param {?number} box Bisherige Stufe oder null bei der ersten Antwort.
+ * @param {boolean} correct Ob die Antwort richtig war.
+ * @return {number} Neue Stufe von 1 bis 5.
+ */
 export const nextBox = (box, correct) => (correct ? Math.min((box ?? 1) + 1, MASTERED_BOX) : 1);
 
-/** Fälligkeit als ISO-Zeitpunkt: Antwortzeit plus Intervall der neuen Stufe. */
+/**
+ * Berechnet den nächsten Termin anhand der bereits aktualisierten Stufe.
+ * @param {string} answeredAt Antwortzeit als ISO-Zeitstempel.
+ * @param {number} box Lernstufe nach der Antwort.
+ * @return {string} Nächste Fälligkeit als ISO-Zeitstempel in UTC.
+ */
 export const dueAt = (answeredAt, box) =>
   new Date(Date.parse(answeredAt) + INTERVAL_DAYS[box] * DAY_MS).toISOString();
 
-/** Fortschritt nach einer Antwort; `progress` ist der bisherige Stand oder null. */
+/**
+ * Erstellt den Folgestand einer Karte, ohne den bisherigen zu verändern.
+ * @param {?Object} progress Bisheriger Lernstand oder null für eine neue
+ *     Karte.
+ * @param {boolean} correct Ob die Antwort richtig war.
+ * @param {string} answeredAt Antwortzeit als ISO-Zeitstempel.
+ * @return {!Object} Lernstufe, Antwortzähler, Ergebnis und nächste Fälligkeit.
+ */
 export function applyAnswer(progress, correct, answeredAt) {
   const box = nextBox(progress?.box ?? null, correct);
   return {
@@ -42,10 +56,15 @@ export function applyAnswer(progress, correct, answeredAt) {
 const isDue = (progress, now) => !progress || Date.parse(progress.due_at) <= now;
 
 /**
- * Wählt die passendste fällige Karte. Bevorzugt werden Karten zur gerade
- * trainierten Übung (+4) oder Muskelgruppe (+2), nach einem verfehlten Satz
- * Karten mit trigger „fail“ (+3) und bereits begonnene Wiederholungen (+1).
- * Gleichstand: niedrigere Stufe zuerst, dann die am längsten fällige, dann die ID.
+ * Gewichtet fällige Karten nach Übung, Muskelgruppe, Fehlversuch und
+ * bisherigem Lernstand. Bei Gleichstand entscheiden niedrigere Stufe, frühere
+ * Fälligkeit und zuletzt die Karten-ID.
+ * @param {!Array<!Object>} cards Verfügbare Karten.
+ * @param {!Map<number, !Object>} progressById Lernstand nach Karten-ID.
+ * @param {!Object} options Vergleichszeit now in Millisekunden seit 1970 sowie
+ *     optionale Filter für Übung, Kontext und ausgeschlossene Karten.
+ * @return {?Object} Passendste Karte oder null, falls keine Karte infrage
+ *     kommt.
  */
 export function pickCard(cards, progressById, { exerciseId = null, muscleGroup = null, context = "rest", exclude = [], now }) {
   const excluded = new Set(exclude);
@@ -64,7 +83,15 @@ export function pickCard(cards, progressById, { exerciseId = null, muscleGroup =
   return scored[0]?.card ?? null;
 }
 
-/** Wissensstand für Startseite und Statistik. `answers` = Antworten der letzten 30 Tage. */
+/**
+ * Zählt Karten pro Lernstufe und Thema und wertet die übergebenen Antworten
+ * aus. Der Aufrufer grenzt den Zeitraum der Antworten ein.
+ * @param {!Array<!Object>} cards Gesamter Kartenbestand.
+ * @param {!Map<number, !Object>} progressById Lernstand nach Karten-ID.
+ * @param {!Array<!Object>} answers Antworten der letzten 30 Tage.
+ * @param {number} now Vergleichszeit in Millisekunden seit 1970.
+ * @return {!Object} Lernstand, fällige Karten und Anzahl richtiger Antworten.
+ */
 export function summarizeKnowledge(cards, progressById, answers, now) {
   const count = (list) => {
     let mastered = 0;

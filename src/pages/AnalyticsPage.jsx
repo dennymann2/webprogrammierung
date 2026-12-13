@@ -11,6 +11,11 @@ import "../analytics.css";
 
 const TREND_WEEKS = 4;
 
+/**
+ * Vergleicht die Leistungen einer ausgewählten Übung und die Verteilung der
+ * Arbeitssätze auf die Muskelgruppen.
+ * @return {!React.ReactElement}
+ */
 export default function AnalyticsPage() {
   const { history, exercises, programs } = useWorkout();
   const [searchParams, setSearchParams] = useSearchParams();

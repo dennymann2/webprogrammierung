@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Gemeinsame Darstellungs- und Formularelemente für die
+ * Verwaltung von Übungen und Programmen.
+ */
+
 import React, { useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -11,6 +16,12 @@ import {
 } from "lucide-react";
 import { number, muscleNames } from "./lib";
 
+/**
+ * Blendet dekorative Symbole für Hilfstechnologien standardmäßig aus.
+ * @param {!Object} props Symbolkomponente, Größe in Pixeln und weitere
+ *     SVG-Attribute.
+ * @return {!React.ReactElement}
+ */
 export function Icon({ icon: IconComponent, size = 20, ...props }) {
   return (
     <IconComponent
@@ -21,6 +32,14 @@ export function Icon({ icon: IconComponent, size = 20, ...props }) {
     />
   );
 }
+
+/**
+ * Sperrt die Schaltfläche während einer laufenden Anfrage und ersetzt das
+ * Symbol durch eine Ladeanzeige.
+ * @param {!Object} props Inhalt, Symbol, Ladezustand und native
+ *     Button-Attribute.
+ * @return {!React.ReactElement}
+ */
 export function Button({
   children,
   icon,
@@ -44,6 +63,12 @@ export function Button({
     </button>
   );
 }
+
+/**
+ * Ordnet Seitentitel und zugehörige Aktionen im Seitenkopf an.
+ * @param {!Object} props Titel, optionale Zusatzzeilen und Aktionen.
+ * @return {!React.ReactElement}
+ */
 export function PageTitle({ eyebrow, title, children, subtitle }) {
   return (
     <div className="page-title">
@@ -56,6 +81,12 @@ export function PageTitle({ eyebrow, title, children, subtitle }) {
     </div>
   );
 }
+
+/**
+ * Beschriftet einen Abschnitt und gruppiert die zugehörigen Aktionen.
+ * @param {!Object} props Titel, Zusatzinformation und Aktionen.
+ * @return {!React.ReactElement}
+ */
 export function PanelTitle({ title, meta, children }) {
   return (
     <div className="panel-title">
@@ -65,6 +96,12 @@ export function PanelTitle({ title, meta, children }) {
     </div>
   );
 }
+
+/**
+ * Erklärt eine leere Ansicht und bietet Platz für den nächsten Schritt.
+ * @param {!Object} props Titel, Erklärung, Symbol und optionale Aktionen.
+ * @return {!React.ReactElement}
+ */
 export function Empty({ title, text, children, icon: EmptyIcon = Dumbbell }) {
   return (
     <div className="empty">
@@ -75,6 +112,12 @@ export function Empty({ title, text, children, icon: EmptyIcon = Dumbbell }) {
     </div>
   );
 }
+
+/**
+ * Zeigt einen einzelnen Fehlertext oder die Feldfehler der API als Alarm.
+ * @param {!Object} props Fehlertext oder Fehlerobjekt.
+ * @return {?React.ReactElement}
+ */
 export function ErrorBox({ error }) {
   if (!error) return null;
   return (
@@ -90,6 +133,14 @@ export function ErrorBox({ error }) {
     </div>
   );
 }
+
+/**
+ * Verbindet eine Eingabe mit ihrer Beschriftung. Feldfehler haben Vorrang vor
+ * dem normalen Hinweis.
+ * @param {!Object} props Beschriftung, Eingabeelement, Fehlermeldung und
+ *     Hinweis.
+ * @return {!React.ReactElement}
+ */
 export function Field({ label, error, children, hint, className = "" }) {
   return (
     <label className={`field ${className}`}>
@@ -103,6 +154,12 @@ export function Field({ label, error, children, hint, className = "" }) {
     </label>
   );
 }
+
+/**
+ * Ordnet das Übungssymbol über die Muskelgruppe einer Darstellungsvariante zu.
+ * @param {!Object} props Muskelgruppe und optionale Vergrößerung.
+ * @return {!React.ReactElement}
+ */
 export function ExerciseGlyph({ group = "Legs", large }) {
   return (
     <div
@@ -113,6 +170,12 @@ export function ExerciseGlyph({ group = "Legs", large }) {
     </div>
   );
 }
+
+/**
+ * Zeigt eine Übung mit ihren Trainingsvorgaben in der Routinenliste.
+ * @param {!Object} props Übung, Position und optionales Element am Zeilenende.
+ * @return {!React.ReactElement}
+ */
 export function ExerciseRow({ exercise, index, trailing }) {
   return (
     <div className="exercise-row">
@@ -136,6 +199,14 @@ export function ExerciseRow({ exercise, index, trailing }) {
     </div>
   );
 }
+
+/**
+ * Öffnet ein Formular als modalen Dialog. Beim Schließen erhält das zuvor
+ * aktive Element den Fokus zurück.
+ * @param {!Object} props Titel, Inhalt, Breitenvariante und Aktion zum
+ *     Schließen.
+ * @return {!React.ReactElement}
+ */
 export function Modal({ title, children, onClose, wide = false }) {
   const ref = useRef(null),
     closeRef = useRef(onClose);
@@ -178,6 +249,12 @@ export function Modal({ title, children, onClose, wide = false }) {
     </dialog>
   );
 }
+
+/**
+ * Stellt altes und neues Arbeitsgewicht mit der Begründung gegenüber.
+ * @param {!Object} props Gewichtsentscheidung der API für eine Übung.
+ * @return {!React.ReactElement}
+ */
 export function ChangeBadge({ change }) {
   return (
     <div className={`change-badge ${change.action}`}>
@@ -192,6 +269,12 @@ export function ChangeBadge({ change }) {
     </div>
   );
 }
+
+/**
+ * Stellt den Trainingsfortschritt als beschrifteten Balken dar.
+ * @param {{value: number}} props Fortschritt in Prozent von 0 bis 100.
+ * @return {!React.ReactElement}
+ */
 export function Progress({ value }) {
   return (
     <div
@@ -206,6 +289,12 @@ export function Progress({ value }) {
     </div>
   );
 }
+
+/**
+ * Markiert einen persönlichen Rekord.
+ * @param {!Object} props Optionale Beschriftung anstelle von „Neuer PR“.
+ * @return {!React.ReactElement}
+ */
 export function PrBadge({ children = "Neuer PR" }) {
   return (
     <span className="pr-badge">

@@ -16,12 +16,27 @@ function setLabel(sets, index) {
   return `Satz ${sets.slice(0, index + 1).filter(isWorking).length}`;
 }
 
+/**
+ * Berücksichtigt neben der Geräteart auch ein hinterlegtes Stangengewicht.
+ * @param {!Object} exercise Übung der aktiven Sitzung.
+ * @return {boolean} Ob der Scheibenrechner für die Übung verfügbar sein soll.
+ */
 export const isBarbellExercise = (exercise) => exercise.equipment === "barbell" || Number(exercise.bar_weight) > 0;
 
-/** Current working weight: the first working set, falling back to the prescription. */
+/**
+ * Bestimmt das Startgewicht für den Rechner aus dem ersten Arbeitssatz.
+ * @param {!Object} exercise Übung mit Sätzen und Gewichtsvorgabe.
+ * @return {number} Gewicht in kg, ersatzweise die Vorgabe oder 0.
+ */
 export const workingWeightOf = (exercise) => Number(exercise.sets.find(isWorking)?.weight ?? exercise.current_weight) || 0;
 
-/** One exercise of the running training: prescription, a square cell per set, tools. */
+/**
+ * Zeigt die Vorgaben und den Fortschritt einer Übung. Für die Vollständigkeit
+ * zählen nur protokollierte Sätze außerhalb des Aufwärmens.
+ * @param {!Object} props Übung mit Sätzen, aktiver Satz, Eingabesperren und
+ *     Aktionen zur Satzbearbeitung und zum Öffnen des Rechners.
+ * @return {!React.ReactElement}
+ */
 export default function ExerciseWorkoutCard({ exercise, activeSetId, disabled = false, canAddSet = true, onCycleSet, onInspectSet, onAddSet, onOpenCalculator }) {
   const working = exercise.sets.filter(isWorking);
   const logged = working.filter((set) => setState(set) !== "pending").length;

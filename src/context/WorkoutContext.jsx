@@ -1,18 +1,14 @@
+/**
+ * @fileoverview Verbindet den Trainingszustand mit Browser und API.
+ * Komponenten lösen Aktionen aus, die Zustandsübergänge selbst liegen in
+ * workoutReducer.js.
+ */
+
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api } from "../lib.js";
 import { hydrateWorkoutState, initialState, LEGACY_WORKOUT_STORAGE_KEY, PREVIOUS_WORKOUT_STORAGE_KEY, serializeWorkoutSession, WORKOUT_STORAGE_KEY, workoutReducer } from "./workoutReducer.js";
 
-/**
- * Globaler Trainingszustand der App.
- *
- * Aufbau: Ein einziger `useReducer` (Logik in workoutReducer.js) hält
- * Programme, Übungen, Historie, das laufende Workout und den Pausentimer.
- * Komponenten ändern den Zustand nie direkt, sondern schicken Aktionen
- * (`dispatch({ type: "CYCLE_SET_STATUS", ... })`). Der Reducer ist eine reine
- * Funktion (alter Zustand + Aktion → neuer Zustand). Das macht jede Änderung
- * nachvollziehbar, ohne React testbar (tests/workout-state.test.js) und
- * verhindert, dass zwei Komponenten denselben Satz widersprüchlich ändern.
- */
+/** Gemeinsamer Zustand für alle Seiten innerhalb des WorkoutProvider. */
 const WorkoutContext = createContext(null);
 // Aktionen, die das laufende Workout verändern. Während des Speicherns werden sie gesperrt.
 const sessionMutationActions = new Set([
@@ -38,6 +34,13 @@ function readStorage() {
   }
 }
 
+/**
+ * Hält die Sitzung über Seitenwechsel hinweg verfügbar. Sichert Änderungen im
+ * Browser und koordiniert das Laden und Abschließen von Trainings.
+ * @param {{children: React.ReactNode}} props Untergeordnete Komponenten mit
+ *     Zugriff auf das Training.
+ * @return {!React.ReactElement}
+ */
 export function WorkoutProvider({ children }) {
   // Lazy Initializer: localStorage wird nur beim ersten Rendern gelesen, nicht bei jedem.
   const [restored] = useState(readStorage);
@@ -176,6 +179,12 @@ export function WorkoutProvider({ children }) {
   return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>;
 }
 
+/**
+ * Liest den gemeinsamen Trainingszustand der aktuellen Komponente.
+ * @return {!Object} Zustand, Lade- und Fehleranzeigen sowie Aktionen zum
+ *     Aktualisieren und Abschließen.
+ * @throws {Error} Bei einem Aufruf außerhalb des WorkoutProvider.
+ */
 export function useWorkout() {
   const context = useContext(WorkoutContext);
   if (!context) throw new Error("useWorkout muss innerhalb eines WorkoutProvider verwendet werden.");

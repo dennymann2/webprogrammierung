@@ -12,6 +12,13 @@ import {
   PageTitle,
 } from "../components";
 
+/**
+ * Filtert den lokalen Übungskatalog und ermöglicht das Anlegen eigener
+ * Übungen.
+ * @param {!Object} props Katalog, Aktualisierung, Rückmeldungen und Wechsel
+ *     zur Wger-Suche.
+ * @return {!React.ReactElement}
+ */
 export default function Exercises({ data, refresh, notify, onOpenWger }) {
   const [query, setQuery] = useState(""),
     [group, setGroup] = useState("all"),

@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Verarbeitet API-Anfragen und liefert den Produktionsbuild aus.
+ * Beim Import für Tests bleibt die Wahl des Ports beim Aufrufer.
+ */
+
 import "dotenv/config";
 import express from "express";
 import { fileURLToPath } from "node:url";
@@ -23,14 +28,7 @@ import { evaluateProgression, epley, sharesProgression } from "./progression.js"
 import { externalRouter } from "./external.js";
 import { knowledgeRouter, knowledgeSummary } from "./knowledge-routes.js";
 
-/**
- * Express-API von Gainmaster.
- *
- * Alle Datenbankzugriffe laufen über better-sqlite3. Die Bibliothek arbeitet
- * synchron: Eine Anfrage blockiert die DB nur für Millisekunden, und
- * Transaktionen können als normale Funktionen geschrieben werden – ohne
- * await-Lücken, in denen eine zweite Anfrage den halbfertigen Zustand sähe.
- */
+/** Express-Anwendung mit lokaler Zugriffskontrolle und SQLite-Persistenz. */
 export const app = express();
 // Kein "X-Powered-By: Express" – verrät unnötig den Technologie-Stack.
 app.disable("x-powered-by");
@@ -94,9 +92,16 @@ function notFound(res, resource) {
     .status(404)
     .json({ errors: { id: `${resource} wurde nicht gefunden.` } });
 }
-// Fachlicher Fehler mit Feld-Meldungen. Wird er in einer Transaktion geworfen,
-// rollt SQLite alles zurück; die Fehler-Middleware am Ende macht daraus HTTP 400/409.
+/**
+ * Bricht die laufende Transaktion ab. Die Fehlerbehandlung übersetzt die
+ * Feldmeldungen in eine HTTP-Antwort.
+ */
 class RequestError extends Error {
+  /**
+   * @param {!Object} errors Fehlermeldungen nach Feldpfad.
+   * @param {number=} status HTTP-Status, standardmäßig 400.
+   * @param {!Object=} extra Zusätzliche Daten für die Antwort.
+   */
   constructor(errors, status = 400, extra = {}) {
     super("Ungültige Anfrage");
     this.errors = errors;
@@ -404,10 +409,13 @@ app.delete("/api/routines/:id", (req, res) => {
   res.status(204).end();
 });
 
+/**
+ * Vereinheitlicht die Reihenfolge der Sätze für den Vergleich wiederholter
+ * Speicheranfragen.
+ * @param {!Object} data Validierter Trainingsabschluss.
+ * @return {string} JSON der relevanten Felder ohne die Anfrage-ID.
+ */
 function workoutRequestFingerprint(data) {
-  // Kanonische Form der tatsächlich gespeicherten Eingabe. Ein erneuter Versuch
-  // mit anders sortierten Sätzen ist in Ordnung; dieselbe request_id mit
-  // anderen Ergebnissen darf aber nie still Änderungen verschlucken.
   return JSON.stringify({
     routine_id: data.routine_id,
     started_at: data.started_at,
@@ -429,19 +437,16 @@ function workoutRequestFingerprint(data) {
 }
 
 /**
- * Trainingsabschluss mit Auto-Progression – das Herzstück der API.
+ * Speichert Sätze, Rekorde, Gewichtsänderungen und den nächsten Trainingstag
+ * in einer Transaktion. Bei einem Fehler verwirft SQLite alle Änderungen.
  *
- * `db.transaction(fn)` von better-sqlite3 führt fn zwischen BEGIN und COMMIT
- * aus. Wirft fn einen Fehler, folgt automatisch ein ROLLBACK. Damit gilt
- * „alles oder nichts“ für diese zusammengehörigen Schritte:
- *   1. Idempotenz prüfen (request_id schon gespeichert?)
- *   2. Vollständigkeit prüfen (alle Arbeitssätze jeder Übung vorhanden?)
- *   3. Workout und Sätze speichern, PRs erkennen
- *   4. Progression berechnen und neue Gewichte schreiben
- *   5. Programm zur nächsten Routine rotieren
- * Ohne Transaktion könnte z. B. ein Absturz nach Schritt 3 ein gespeichertes
- * Training ohne Gewichtserhöhung hinterlassen, oder ein doppelt gesendeter
- * Request würde die Progression zweimal anwenden.
+ * Eine identische Wiederholung liefert die gespeicherte Antwort. Dadurch führt
+ * auch ein Verbindungsabbruch nach dem Speichern nur zu einer Steigerung.
+ * @param {!Object} data Validierte Daten eines Trainingsabschlusses.
+ * @return {{response: !Object, replay: boolean}} Abschlussbericht und
+ *     Kennzeichen für eine bereits verarbeitete Anfrage.
+ * @throws {Error} Bei widersprüchlicher Anfrage-ID oder unvollständigem
+ *     Training.
  */
 const completeWorkout = db.transaction((data) => {
   // Idempotenz: Das Frontend schickt pro Training eine eindeutige request_id.
