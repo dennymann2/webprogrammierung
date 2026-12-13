@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Dumbbell, Layers, Calculator, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Dumbbell, Layers, Calculator, Flame, Play, RotateCcw, Sparkles } from "lucide-react";
 import GymCalculatorModal from "../components/workout/GymCalculatorModal";
 import SetCell from "../components/workout/SetCell";
 import { useWorkout } from "../context/WorkoutContext";
@@ -82,11 +82,9 @@ export default function HomeDashboard() {
   const workingSets = routine?.exercises.reduce((sum, exercise) => sum + exercise.target_sets, 0) || 0;
   const peak = Math.max(1, ...days.map(day => day.volume));
   const [title, subtitle] = (routine?.name || "").split(/ · (.*)/);
-  const toggleGuide = () => {
-    setGuideOpen((open) => {
-      try { window.localStorage.setItem(GUIDE_STORAGE_KEY, open ? "0" : "1"); } catch { /* nur Komfort */ }
-      return !open;
-    });
+  const showGuide = (open) => {
+    setGuideOpen(open);
+    try { window.localStorage.setItem(GUIDE_STORAGE_KEY, open ? "1" : "0"); } catch { /* nur Komfort */ }
   };
   const startWorkout = () => {
     if (!activeSession && routine) dispatch({ type: "START_WORKOUT", payload: { routineId: routine.id } });
@@ -99,16 +97,30 @@ export default function HomeDashboard() {
         <Model />
         <div className="stage-copy">
           <Link to="/routines" className="kicker">{activeProgram?.name || "Programme"}</Link>
-          {routine ? <>
-            <h1>{title}</h1>
-            {subtitle && <p>{subtitle}</p>}
+          <h1>{routine ? title : loading ? "Wird geladen" : "Kein Programm aktiv"}</h1>
+          {subtitle && <p className="stage-subtitle">{subtitle}</p>}
+          {routine && (
             <div className="prescription"><Dumbbell size={17} />{routine.exercises.length} Übungen <Layers size={17} />{workingSets} Arbeitssätze</div>
-            <LiButton variant="primary" size="large" icon={Play} onClick={startWorkout}>{activeSession ? "Training fortsetzen" : "Training starten"}</LiButton>
-            {activeSession && <small>Läuft gerade: {activeSession.routineName}</small>}
-          </> : <>
-            <h1>{loading ? "Wird geladen" : "Kein Programm aktiv"}</h1>
-            {!loading && <Link className="li-button li-button--primary" to="/routines">Programm wählen</Link>}
-          </>}
+          )}
+          {!routine && !loading && <p className="stage-intro">Wähle ein Programm für dein Krafttraining. Hier siehst du dann deine nächste Einheit mit Übungen, Sätzen und Gewichten.</p>}
+          {routine && (
+            <p className="stage-intro">
+              Plane dein Krafttraining und tippe nach jedem Satz auf <strong>„Satz loggen“</strong>. Gainmaster berechnet daraus dein nächstes Arbeitsgewicht.
+            </p>
+          )}
+          {(routine || !loading) && (
+            <div className="stage-actions">
+              {routine || activeSession ? (
+                <LiButton variant="primary" size="large" icon={Play} onClick={startWorkout}>{activeSession ? "Training fortsetzen" : "Training starten"}</LiButton>
+              ) : (
+                <Link className="li-button li-button--primary" to="/routines">Programm wählen</Link>
+              )}
+              <a className="stage-guide" href="#home-guide-heading" onClick={() => showGuide(true)}>
+                Anleitung <ArrowDown size={16} aria-hidden="true" />
+              </a>
+            </div>
+          )}
+          {activeSession && <small>Läuft gerade: {activeSession.routineName}</small>}
         </div>
       </section>
 
@@ -147,8 +159,8 @@ export default function HomeDashboard() {
 
       <section className="li-panel li-home__guide" aria-labelledby="home-guide-heading">
         <header className="li-panel__head">
-          <h2 id="home-guide-heading" className="li-title-m">So funktioniert Gainmaster</h2>
-          <LiButton variant="ghost" aria-expanded={guideOpen} aria-controls="home-guide-content" onClick={toggleGuide}>{guideOpen ? "Einklappen" : "Aufklappen"}</LiButton>
+          <h2 id="home-guide-heading" tabIndex={-1} className="li-title-m">So funktioniert Gainmaster</h2>
+          <LiButton variant="ghost" aria-expanded={guideOpen} aria-controls="home-guide-content" onClick={() => showGuide(!guideOpen)}>{guideOpen ? "Einklappen" : "Aufklappen"}</LiButton>
         </header>
         {guideOpen && (
           <div id="home-guide-content" className="li-home__guide-grid">
