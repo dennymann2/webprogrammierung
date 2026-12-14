@@ -21,7 +21,9 @@ npm run dev
 
 Danach **http://127.0.0.1:5173** im Browser öffnen. `npm run dev` startet das Vite-Frontend und das Express-Backend gemeinsam. Vite leitet `/api` an `http://127.0.0.1:3001` weiter. Zum Beenden im Terminal **Strg+C** drücken.
 
-**Falls eine frühere Installation mit npm 12 beim Start „Could not locate the bindings file“ meldet**, nach dem Aktualisieren des Projekts einmal `npm rebuild better-sqlite3 esbuild` ausführen und erneut `npm run dev` starten. Bei einem frischen Klon reicht die Befehlsfolge oben. Die Freigaben für Installationsskripte in `package.json` sind auf die beiden Versionen aus `package-lock.json` begrenzt. Bei einem Versionswechsel müssen sie erneut geprüft werden.
+**Bestehende Installation aktualisieren**
+
+Beende die App vor dem Update und führe im Projektordner `git pull --ff-only`, `npm install` und `npm run dev` aus. Die lokale Datenbank bleibt erhalten. Ab Version 13 liefert `better-sqlite3` die SQLite-Module für Windows, macOS und Linux auf x64 und ARM64 direkt mit. Auch das optionale macOS-Paket `fsevents` enthält sein fertiges Modul. Deshalb deaktiviert `allowScripts` in `package.json` die Installationsskripte für diese beiden Pakete und erlaubt das Skript der festgelegten `esbuild`-Version.
 
 Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen und Demo-Daten werden ohne zusätzliche Einrichtung angelegt: zwei komplette Programme, zwölf Übungen, acht Trainings mit Sätzen aus den letzten vier Wochen, 40 Lernkarten und ein Demo-Lernstand. Bestehende Daten bleiben bei einem Neustart erhalten; eine vorhandene `server/liftin.db` aus der Zeit vor der Umbenennung wird weiterverwendet, neue Lernkarten kommen automatisch dazu.
 

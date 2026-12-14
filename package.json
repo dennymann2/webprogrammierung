@@ -18,7 +18,7 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/dm-sans": "^5.2.0",
     "@fontsource/manrope": "^5.2.0",
-    "better-sqlite3": "^12.4.1",
+    "better-sqlite3": "^13.2.0",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
@@ -35,7 +35,8 @@
     "vite": "^7.1.10"
   },
   "allowScripts": {
-    "better-sqlite3@12.11.1": true,
-    "esbuild@0.28.2": true
+    "better-sqlite3": false,
+    "esbuild@0.28.2": true,
+    "fsevents": false
   }
 }
