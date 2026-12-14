@@ -1,0 +1,41 @@
+name: Plattformtest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    name: ${{ matrix.os }} · npm ${{ matrix.npm }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        npm: [12]
+        include:
+          - os: ubuntu-latest
+            npm: 11
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install --global npm@${{ matrix.npm }}
+      - run: npm --version
+      - run: npm install
+      - name: Entwicklungsserver und Datenbank prüfen
+        run: npm exec -- concurrently --kill-others --success first "npm run dev" "node scripts/check-dev.js"
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:build
