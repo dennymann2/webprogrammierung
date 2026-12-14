@@ -10,14 +10,18 @@ Eine Fitness-App, mit der man neben physischen Gains auch sein Wissen erweitert.
 
 ## Starten
 
-Voraussetzung: **Node.js ab 22.12** und npm. `better-sqlite3` verwendet ein natives Modul; falls für die lokale Node-Version kein vorgefertigtes Paket verfügbar ist, werden die Build-Werkzeuge der jeweiligen Plattform benötigt.
+Für Windows, macOS und Linux empfehlen wir **Node.js 24 LTS** mit npm 11 oder 12. Das Projekt setzt mindestens Node.js 22.12 voraus. Für die Erstinstallation werden Git, Internetzugriff auf npm und GitHub sowie ein beschreibbarer Projektordner benötigt. Die Ports **5173** und **3001** müssen frei sein.
 
-```bash
+```sh
+git clone https://github.com/dennymann2/webprogrammierung.git
+cd webprogrammierung
 npm install
 npm run dev
 ```
 
-Danach die App unter **http://localhost:5173** öffnen. Ein Befehl startet über `concurrently` das Vite-Frontend auf Port **5173** und das Express-Backend auf Port **3001**. Der Vite-Proxy leitet `/api` an `http://localhost:3001` weiter.
+Danach **http://127.0.0.1:5173** im Browser öffnen. `npm run dev` startet das Vite-Frontend und das Express-Backend gemeinsam. Vite leitet `/api` an `http://127.0.0.1:3001` weiter. Zum Beenden im Terminal **Strg+C** drücken.
+
+**Falls eine frühere Installation mit npm 12 beim Start „Could not locate the bindings file“ meldet**, nach dem Aktualisieren des Projekts einmal `npm rebuild better-sqlite3 esbuild` ausführen und erneut `npm run dev` starten. Bei einem frischen Klon reicht die Befehlsfolge oben. Die Freigaben für Installationsskripte in `package.json` sind auf die beiden Versionen aus `package-lock.json` begrenzt. Bei einem Versionswechsel müssen sie erneut geprüft werden.
 
 Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen und Demo-Daten werden ohne zusätzliche Einrichtung angelegt: zwei komplette Programme, zwölf Übungen, acht Trainings mit Sätzen aus den letzten vier Wochen, 40 Lernkarten und ein Demo-Lernstand. Bestehende Daten bleiben bei einem Neustart erhalten; eine vorhandene `server/liftin.db` aus der Zeit vor der Umbenennung wird weiterverwendet, neue Lernkarten kommen automatisch dazu.
 
