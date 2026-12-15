@@ -86,10 +86,10 @@ export function barbell(scene) {
   }
   disc(.066, 10, -5, chrome);
   disc(.155, .14, -.67, steel);
-  for (const z of [-.49, -.21, .07]) {
+  for (const [index, z] of [-.49, -.21, .07].entries()) {
     disc(1, .274, z, rubber, .028);
     for (const d of [-.105,.105]) ring(.996, .005, z+d, dark);
-    disc(1.002, .033, z, z === -.21 ? orange : dark, .003);
+    disc(1.002, .033, z, index === 1 ? orange : dark, .003);
   }
   add(new T.CircleGeometry(.916, 128), label, .209);
   ring(.932,.024,.207,rubber);

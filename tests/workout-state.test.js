@@ -345,3 +345,27 @@ function serializeable(session, startedAt) {
   return { ...session, startedAt: new Date(startedAt).toISOString() };
 }
 
+
+test("Ungültige Satzpositionen verändern weder Training noch laufende Pause", () => {
+  const state = reduce(started(), "CYCLE_SET_STATUS", { exerciseIndex: 0, setIndex: 0 });
+  for (const type of ["LOG_SET", "UPDATE_SET_DETAILS", "CYCLE_SET_STATUS"]) {
+    for (const setIndex of [-1, 0.5, 2, "0", null]) {
+      assert.equal(reduce(state, type, { exerciseIndex: 0, setIndex, completedReps: 0 }), state);
+    }
+  }
+});
+
+test("Eine nachträgliche Korrektur lässt das Pausenende und die übrigen Sätze unverändert", () => {
+  const position = { exerciseIndex: 0, setIndex: 0 };
+  const state = reduce(started(), "LOG_SET", { ...position, weight: 82.5, completedReps: 5 });
+  const corrected = reduce(state, "UPDATE_SET_DETAILS", {
+    ...position, details: { completedReps: 0, rpe: 9, weight: 82.6 },
+  }, now + 5000);
+  const [first, second] = corrected.activeSession.exercises[0].sets;
+  assert.equal(first.status, "fail");
+  assert.equal(first.weight, 82.5);
+  assert.equal(first.rpe, 9);
+  assert.equal(second, state.activeSession.exercises[0].sets[1]);
+  assert.equal(state.activeSession.exercises[0].sets[0].status, "success");
+  assert.deepEqual(corrected.restTimer, state.restTimer);
+});

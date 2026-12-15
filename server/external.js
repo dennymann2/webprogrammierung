@@ -256,27 +256,27 @@ export const curatedExercises = [
   bar_weight: equipment === "barbell" ? 20 : 0,
 }));
 
-const equipmentOptions = ["all", "barbell", "dumbbell", "bodyweight"];
+const equipmentOptions = new Set(["all", "barbell", "dumbbell", "bodyweight"]);
 // Das Ziel „fullbody“ verteilt die Belastung auf Ganzkörpereinheiten.
-const goalOptions = ["strength", "muscle", "general", "fullbody"];
+const goalOptions = new Set(["strength", "muscle", "general", "fullbody"]);
 const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const decodeEntities = (text) =>
   text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (match, code) => {
     if (code[0] !== "#") return entities[code.toLowerCase()] ?? match;
-    const point = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    const point = code[1].toLowerCase() === "x" ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1));
     return Number.isInteger(point) && point > 31 && point < 0x10ffff ? String.fromCodePoint(point) : " ";
   });
 const plainText = (value, max = 600) =>
   // Die Längenbegrenzung gilt bereits für die Auswertung der regulären Ausdrücke.
   // Erst nach dem Entfernen der Tags werden Zeichenreferenzen aufgelöst.
   stripTags(decodeEntities(stripTags(String(value ?? "").slice(0, max * 4))))
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\p{Cc}/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
 const safeName = (value) =>
   plainText(value, 60)
-    .replace(/[^\p{L}\p{N}\s'’().&+\/-]/gu, "")
+    .replace(/[^\p{L}\p{N}\s'’().&+/-]/gu, "")
     .trim();
 
 /**
@@ -303,10 +303,10 @@ export function validateGeneratorInput(body) {
   )
     errors.daysPerWeek =
       "Wähle eine ganze Zahl zwischen 2 und 6 Trainingstagen.";
-  if (!equipmentOptions.includes(body.equipment))
+  if (!equipmentOptions.has(body.equipment))
     errors.equipment =
       "Wähle alle Geräte, Langhantel, Kurzhanteln oder Körpergewicht.";
-  if (!goalOptions.includes(body.goal))
+  if (!goalOptions.has(body.goal))
     errors.goal = "Wähle Kraft, Hypertrophie oder Ganzkörper als Trainingsziel.";
   return Object.keys(errors).length
     ? { errors }
@@ -339,21 +339,18 @@ function prescription(exercise, goal, easy = false) {
     ["arms", "shoulder", "core", "calves"].includes(exercise.category) &&
     exercise.name !== "Overhead Press";
   const strength = goal === "strength" && !accessory && !bodyweight;
+  const startingWeight = { bodyweight: 0, barbell: 20, dumbbell: 5 };
+  const maxReps = bodyweight ? 15 : 12;
+  const progression = strength ? "linear" : "double";
   return {
     name: exercise.name,
     target_sets: easy ? 2 : 3,
     target_reps_min: strength ? 5 : 8,
-    target_reps_max: strength ? 5 : bodyweight ? 15 : 12,
-    current_weight: bodyweight
-      ? 0
-      : exercise.equipment === "barbell"
-        ? 20
-        : exercise.equipment === "dumbbell"
-          ? 5
-          : 10,
+    target_reps_max: strength ? 5 : maxReps,
+    current_weight: startingWeight[exercise.equipment] ?? 10,
     rest_success_sec: strength ? 180 : 90,
     rest_fail_sec: 180,
-    progression_type: bodyweight ? "none" : strength ? "linear" : "double",
+    progression_type: bodyweight ? "none" : progression,
     weight_increment: exercise.equipment === "dumbbell" ? 1 : 2.5,
     deload_threshold: 2,
     deload_percent: 10,
@@ -361,26 +358,46 @@ function prescription(exercise, goal, easy = false) {
   };
 }
 
-/**
- * Erstellt aus dem lokalen Katalog einen reproduzierbaren Trainingsplan. Die
- * Vorschau benötigt weder einen API-Schlüssel noch eine Netzwerkverbindung.
- * @param {!Object} input Geprüfte Eingaben aus validateGeneratorInput.
- * @return {!Object} Entwurf mit Name, Beschreibung und Routinen.
- */
-export function generateRuleProgram(input) {
-  const { prompt, daysPerWeek, equipment, goal } = input;
+function trainingDays({ prompt, daysPerWeek, goal }) {
   const ppl = /push[\s/-]*pull[\s/-]*leg/i.test(prompt);
   const lower = /unterkörper|beine|lower\s*body|leg\s*(day|focus|only)/i.test(
     prompt,
   );
   const upper = /oberkörper|upper\s*body|upper\s*(only|focus)/i.test(prompt);
   const full = goal === "fullbody" || /ganzkörper|full[\s-]*body/i.test(prompt);
-  const beginner = /anfänger|einsteiger|beginner|leicht|wiedereinstieg/i.test(
-    prompt,
-  );
-  const short = /kurz|30\s*min|20\s*min|short/i.test(prompt);
+  if (lower && !upper) return new Array(daysPerWeek).fill("Lower");
+  if (upper && !lower) return new Array(daysPerWeek).fill("Upper");
+  if (full || (!ppl && daysPerWeek <= 3) || daysPerWeek < 3)
+    return new Array(daysPerWeek).fill("Full Body");
+  if (ppl || daysPerWeek === 6)
+    return Array.from(
+      { length: daysPerWeek },
+      (_, day) => ["Push", "Pull", "Legs"][day % 3],
+    );
+  const days = ["Upper", "Lower", "Upper", "Lower"];
+  if (daysPerWeek === 5) days.push("Full Body");
+  return days;
+}
+
+function trainingFocus(days) {
+  if (days[0] === "Push") return "Push Pull Legs";
+  if (days[0] === "Lower") return "Lower Body";
+  if (days[0] === "Full Body") return "Full Body";
+  return days.includes("Lower") ? "Upper / Lower" : "Upper Body";
+}
+
+function progressionAdvice(equipment, goal) {
+  if (equipment === "bodyweight")
+    return "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante.";
+  const rule = goal === "strength"
+    ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression."
+    : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.";
+  return `Konservative Startgewichte: vor dem ersten Training anpassen. ${rule}`;
+}
+
+function exerciseSelector(equipment) {
   const catalog = allowedExercises(equipment);
-  const choose = (category, index, used) => {
+  return (category, index, used) => {
     const candidates = catalog.filter(
       (item) => item.category === category && !used.has(item.name),
     );
@@ -392,24 +409,23 @@ export function generateRuleProgram(input) {
     const pool = preferred.length ? preferred : candidates;
     return pool[index % pool.length];
   };
-  let days;
-  if (lower && !upper) days = Array(daysPerWeek).fill("Lower");
-  else if (upper && !lower) days = Array(daysPerWeek).fill("Upper");
-  else if (ppl && !full && daysPerWeek >= 3)
-    days = Array.from(
-      { length: daysPerWeek },
-      (_, day) => ["Push", "Pull", "Legs"][day % 3],
-    );
-  else if (full || daysPerWeek <= 3)
-    days = Array(daysPerWeek).fill("Full Body");
-  else if (daysPerWeek === 6)
-    days = ["Push", "Pull", "Legs", "Push", "Pull", "Legs"];
-  else
-    days =
-      daysPerWeek === 5
-        ? ["Upper", "Lower", "Upper", "Lower", "Full Body"]
-        : ["Upper", "Lower", "Upper", "Lower"];
+}
 
+/**
+ * Erstellt aus dem lokalen Katalog einen reproduzierbaren Trainingsplan. Die
+ * Vorschau benötigt weder einen API-Schlüssel noch eine Netzwerkverbindung.
+ * @param {!Object} input Geprüfte Eingaben aus validateGeneratorInput.
+ * @return {!Object} Entwurf mit Name, Beschreibung und Routinen.
+ */
+export function generateRuleProgram(input) {
+  const { prompt, daysPerWeek, equipment, goal } = input;
+  const beginner = /anfänger|einsteiger|beginner|leicht|wiedereinstieg/i.test(
+    prompt,
+  );
+  const short = /kurz|30\s*min|20\s*min|short/i.test(prompt);
+  const choose = exerciseSelector(equipment);
+  const days = trainingDays(input);
+  const label = { strength: "Strength", muscle: "Build" }[goal] ?? "Balance";
   const patterns = {
     "Full Body": ["squat", "push", "pull", "hinge", "core"],
     Upper: ["push", "pull", "shoulder", "arms", "core"],
@@ -438,31 +454,25 @@ export function generateRuleProgram(input) {
       })
       .filter(Boolean);
     return {
-      name: `${type} ${String.fromCharCode(65 + day)} · ${goal === "strength" ? "Strength" : goal === "muscle" ? "Build" : "Balance"}`,
+      name: `${type} ${String.fromCodePoint(65 + day)} · ${label}`,
       exercises,
     };
   });
-  const focus =
-    days[0] === "Push" && daysPerWeek < 6
-      ? "Push Pull Legs"
-      : lower && !upper
-      ? "Lower Body"
-      : upper && !lower
-        ? "Upper Body"
-        : days[0] === "Full Body"
-          ? "Full Body"
-          : daysPerWeek === 6
-            ? "Push Pull Legs"
-            : "Upper / Lower";
+  const focus = trainingFocus(days);
   const goalName = {
     strength: "Kraft",
     muscle: "Muskelaufbau",
     general: "Fitness",
     fullbody: "Ganzkörper",
   }[goal];
+  const objective = goal === "fullbody"
+    ? "ausgewogenes Ganzkörpertraining"
+    : goalName.toLowerCase();
+  const volume = beginner ? "Reduziertes Einstiegsvolumen. " : "";
+  const advice = progressionAdvice(equipment, goal);
   return {
     name: `${goalName} · ${focus} · ${daysPerWeek} Tage`,
-    description: `${daysPerWeek} Trainings pro Woche für ${goal === "fullbody" ? "ausgewogenes Ganzkörpertraining" : goalName.toLowerCase()}. ${beginner ? "Reduziertes Einstiegsvolumen. " : ""}${equipment === "bodyweight" ? "Steigere zuerst die sauberen Wiederholungen innerhalb des Bereichs und danach die Schwierigkeit der Variante." : "Konservative Startgewichte: vor dem ersten Training anpassen. " + (goal === "strength" ? "Grundübungen steigern sich nach erfolgreichen Arbeitssätzen linear; Zubehör nutzt Double Progression." : "Erst am oberen Ende des Wiederholungsbereichs erhöht sich das Gewicht.")} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
+    description: `${daysPerWeek} Trainings pro Woche für ${objective}. ${volume}${advice} Pausentage zwischen gleichen Muskelgruppen einplanen.`,
     routines,
   };
 }
@@ -503,6 +513,49 @@ function rateLimit(prefix, max, windowMs) {
   };
 }
 
+function wgerMuscle(data, name) {
+  const category = String(
+    data.category?.name ?? data.category ?? "",
+  ).toLowerCase();
+  const categoryIds = {
+    8: "Arms",
+    9: "Legs",
+    10: "Core",
+    11: "Chest",
+    12: "Back",
+    13: "Shoulders",
+    14: "Legs",
+  };
+  const group = categoryIds[data.category?.id ?? data.category];
+  if (typeof group === "string") return group;
+  if (/chest|brust/.test(category)) return "Chest";
+  if (/back|rücken/.test(category)) return "Back";
+  if (/leg|calv|bein/.test(category)) return "Legs";
+  if (/shoulder|schulter/.test(category)) return "Shoulders";
+  if (/arm|biceps|triceps/.test(category)) return "Arms";
+  if (/abs|core|bauch/.test(category)) return "Core";
+  return inferMuscle(name);
+}
+
+function wgerEquipment(equipmentList, name) {
+  const equipmentText = equipmentList
+    .map((entry) => String(entry?.name ?? entry))
+    .join(" ")
+    .toLowerCase();
+  const equipmentIds = equipmentList.map((entry) => Number(entry?.id ?? entry));
+  if (/dumbbell|kurzhantel/.test(equipmentText) || equipmentIds.includes(3))
+    return "dumbbell";
+  if (/barbell|langhantel/.test(equipmentText) ||
+      equipmentIds.some((id) => id === 1 || id === 2))
+    return "barbell";
+  if (/cable|pulley|seilzug/.test(equipmentText)) return "cable";
+  if (/machine|maschine/.test(equipmentText)) return "machine";
+  if (/bodyweight|none|pull.up.bar/.test(equipmentText) ||
+      equipmentIds.some((id) => id === 6 || id === 7))
+    return "bodyweight";
+  return inferEquipment(name);
+}
+
 /**
  * Ordnet Wger-Kategorien und Geräte dem lokalen Katalog zu. Bei fehlenden
  * Metadaten helfen der Name und die verfügbaren Übersetzungen.
@@ -517,57 +570,9 @@ export function mapWgerExercise(item) {
     ) ?? data.translations?.[0];
   const name = safeName(data.name ?? translation?.name ?? item.value);
   if (name.length < 3) return null;
-  const category = String(
-    data.category?.name ?? data.category ?? "",
-  ).toLowerCase();
-  const categoryIds = {
-    8: "Arms",
-    9: "Legs",
-    10: "Core",
-    11: "Chest",
-    12: "Back",
-    13: "Shoulders",
-    14: "Legs",
-  };
-  const muscle_group =
-    categoryIds[data.category?.id ?? data.category] ??
-    (/chest|brust/.test(category)
-      ? "Chest"
-      : /back|rücken/.test(category)
-        ? "Back"
-        : /leg|calv|bein/.test(category)
-          ? "Legs"
-          : /shoulder|schulter/.test(category)
-            ? "Shoulders"
-            : /arm|biceps|triceps/.test(category)
-              ? "Arms"
-              : /abs|core|bauch/.test(category)
-                ? "Core"
-                : inferMuscle(name));
-  const equipmentList = Array.isArray(data.equipment)
-    ? data.equipment
-    : data.equipment
-      ? [data.equipment]
-      : [];
-  const equipmentText = equipmentList
-    .map((entry) => String(entry?.name ?? entry))
-    .join(" ")
-    .toLowerCase();
-  const equipmentIds = equipmentList.map((entry) => Number(entry?.id ?? entry));
-  const equipment =
-    /dumbbell|kurzhantel/.test(equipmentText) || equipmentIds.includes(3)
-      ? "dumbbell"
-      : /barbell|langhantel/.test(equipmentText) ||
-          equipmentIds.some((id) => id === 1 || id === 2)
-        ? "barbell"
-        : /cable|pulley|seilzug/.test(equipmentText)
-          ? "cable"
-          : /machine|maschine/.test(equipmentText)
-            ? "machine"
-            : /bodyweight|none|pull.up.bar/.test(equipmentText) ||
-                equipmentIds.some((id) => id === 6 || id === 7)
-              ? "bodyweight"
-              : inferEquipment(name);
+  const muscle_group = wgerMuscle(data, name);
+  const equipmentList = [data.equipment].flat().filter(Boolean);
+  const equipment = wgerEquipment(equipmentList, name);
   return {
     name,
     muscle_group,
@@ -890,7 +895,8 @@ export function saveGeneratedProgram(specification) {
         // In diesem Fall bleibt sie als eigenständige Variante erhalten.
         let suffix = 1;
         while (existing && existing.equipment !== definition.equipment) {
-          savedName = `${name} (${definition.equipment}${suffix === 1 ? "" : ` ${suffix}`})`;
+          const number = suffix === 1 ? "" : " " + suffix;
+          savedName = `${name} (${definition.equipment}${number})`;
           existing = find.get(savedName);
           suffix += 1;
         }
@@ -995,8 +1001,9 @@ export function validateProgramDraft(value) {
             errors[`${key}.name`] =
               "Eine Übung darf pro Trainingstag nur einmal vorkommen.";
           used.add(item.name);
-          const { name: _name, muscle_group, equipment, exercise_id, ...config } =
-            item;
+          const config = { ...item };
+          for (const field of ["name", "muscle_group", "equipment", "exercise_id"])
+            delete config[field];
           const result = validateRoutineExercise(config);
           for (const [field, message] of Object.entries(result.errors))
             errors[`${key}.${field}`] = message;

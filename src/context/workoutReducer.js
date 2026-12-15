@@ -37,9 +37,12 @@ const validNumber = (value, min, max, integer = false) =>
   Number(value) >= min && Number(value) <= max && (!integer || Number.isInteger(Number(value)));
 const numeric = (value, fallback, min, max, integer = false) =>
   validNumber(value, min, max, integer) ? Number(value) : fallback;
-const setTypes = ["working", "warmup", "amrap", "dropset"];
+const setTypes = new Set(["working", "warmup", "amrap", "dropset"]);
 const totalSetCount = (session) => session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
-const completedStatus = (reps, target) => reps === null ? "pending" : reps >= target ? "success" : "fail";
+function completedStatus(reps, target) {
+  if (reps === null) return "pending";
+  return reps >= target ? "success" : "fail";
+}
 
 /**
  * Setzt beim ersten Tippen die Zielzahl und zieht danach je eine Wiederholung
@@ -59,8 +62,8 @@ export function cycleSet(set) {
 function newSet(exercise, id, values = {}) {
   const targetReps = numeric(values.targetReps ?? values.target_reps, numeric(exercise.target_reps_min, 5, 1, 100, true), 1, 100, true);
   const rawReps = values.completedReps ?? values.completed_reps;
-  const completedReps = values.status === "pending" || values.done === false
-    ? null : validNumber(rawReps, 0, 100, true) ? Number(rawReps) : null;
+  const pending = values.status === "pending" || values.done === false;
+  const completedReps = !pending && validNumber(rawReps, 0, 100, true) ? Number(rawReps) : null;
   const rawWeight = numeric(values.weight, numeric(exercise.current_weight, 0, 0, 500), 0, 500);
   const setType = values.setType ?? values.set_type;
   return {
@@ -68,7 +71,7 @@ function newSet(exercise, id, values = {}) {
     weight: Math.round(rawWeight * 4) / 4,
     targetReps,
     completedReps,
-    setType: setTypes.includes(setType) ? setType : "working",
+    setType: setTypes.has(setType) ? setType : "working",
     rpe: validNumber(values.rpe, 1, 10) ? Number(values.rpe) : null,
     status: completedStatus(completedReps, targetReps),
   };
@@ -110,6 +113,182 @@ function uniqueSetId(exercise, prefix) {
   return `${prefix}-${suffix}`;
 }
 
+function loadBootstrap(state, payload) {
+  const data = payload.data ?? payload;
+  const history = Array.isArray(data.history) ? data.history : state.history;
+  const programs = Array.isArray(data.programs) ? data.programs : state.programs;
+  return {
+    ...state,
+    programs,
+    routines: Array.isArray(data.routines) ? data.routines : programs.flatMap((program) => program.routines || []),
+    exercises: Array.isArray(data.exercises) ? data.exercises : state.exercises,
+    history: Array.isArray(data.workouts) ? data.workouts : history,
+  };
+}
+
+function startWorkout(state, payload, action, now) {
+  if (state.activeSession) return state;
+  const routineId = typeof payload === "object" ? payload.routineId : payload;
+  const routine = state.routines.find((item) => Number(item.id) === Number(routineId));
+  if (!routine?.exercises?.length) return state;
+  const id = payload.requestId || action.requestId || `session-${routine.id}-${now}`;
+  return {
+    ...state,
+    activeSession: {
+      id,
+      request_id: id,
+      routineId: routine.id,
+      routineName: routine.name,
+      programId: routine.program_id,
+      startedAt: new Date(now).toISOString(),
+      notes: "",
+      exercises: routine.exercises.map((exercise) => ({
+        ...exercise,
+        sets: Array.from({ length: numeric(exercise.target_sets, 3, 1, 15, true) }, (_, index) => newSet(exercise, `${id}-${exercise.exercise_id}-${index + 1}`, {
+          setType: exercise.progression_type === "amrap" && index === exercise.target_sets - 1 ? "amrap" : "working",
+        })),
+      })),
+    },
+    restTimer: { ...emptyRestTimer },
+    lastWorkoutSummary: null,
+  };
+}
+
+// Korrekturen und das direkte Loggen verwenden dieselbe Eingabeprüfung.
+// Eine leere Eingabe öffnet den Satz wieder. Null Wiederholungen zählen als Versuch.
+function applyDetails(exercise, set, details) {
+  const next = { ...set };
+  const { weight, completedReps, rpe, setType } = details;
+  if (validNumber(weight, 0, 500) && Number.isInteger(Number(weight) * 4)) {
+    next.weight = Number(weight);
+  }
+  if (completedReps === null || completedReps === "") next.completedReps = null;
+  else if (validNumber(completedReps, 0, 100, true)) next.completedReps = Number(completedReps);
+  if (rpe === null || rpe === "") next.rpe = null;
+  else if (validNumber(rpe, 1, 10)) next.rpe = Number(rpe);
+
+  if (setTypes.has(setType)) {
+    const workCount = exercise.sets.filter((item) => item.setType !== "warmup").length;
+    if (setType !== "warmup" || set.setType === "warmup" || workCount > exercise.target_sets) {
+      next.setType = setType;
+    }
+  }
+  next.status = completedStatus(next.completedReps, next.targetReps);
+  return next;
+}
+
+function recordSet(state, payload, now, type) {
+  const { exerciseIndex, setIndex } = payload;
+  if (!Number.isInteger(exerciseIndex) || !Number.isInteger(setIndex)) return state;
+  const exercise = state.activeSession?.exercises[exerciseIndex];
+  const set = exercise?.sets[setIndex];
+  if (!set) return state;
+
+  let updated;
+  if (type === "CYCLE_SET_STATUS") {
+    updated = cycleSet(set);
+  } else if (type === "LOG_SET") {
+    const { weight, completedReps } = payload;
+    if (!validNumber(completedReps, 0, 100, true)) return state;
+    updated = applyDetails(exercise, set, { weight, completedReps });
+  } else {
+    updated = applyDetails(exercise, set, payload.details ?? payload.updates ?? payload);
+  }
+  const sets = [...exercise.sets];
+  sets[setIndex] = updated;
+  const next = updateExercise(state, exerciseIndex, () => ({ ...exercise, sets }));
+  // Nachträgliche Korrekturen ändern die laufende Pause nicht.
+  if (type === "UPDATE_SET_DETAILS") return next;
+  if (updated.status === "pending") return { ...next, restTimer: { ...emptyRestTimer } };
+  const seconds = updated.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec;
+  return { ...next, restTimer: startTimer(seconds, updated.status, now, exercise.exercise_id) };
+}
+
+function insertWarmups(state, payload, now) {
+  const additions = payload.warmupSetsArray ?? payload.warmupSets ?? payload.sets;
+  if (!Array.isArray(additions) || !state.activeSession) return state;
+  const capacity = 400 - totalSetCount(state.activeSession);
+  return updateExercise(state, payload.exerciseIndex, (exercise) => {
+    const incoming = additions.filter(isObject).slice(0, Math.min(capacity, 100 - exercise.sets.length));
+    if (!incoming.length) return exercise;
+    const sets = [...exercise.sets];
+    const warmups = incoming.map((set) => {
+      const warmup = newSet(exercise, uniqueSetId({ sets }, `${state.activeSession.id}-warmup-${exercise.exercise_id}-${now}`), { ...set, setType: "warmup", status: "pending" });
+      sets.push(warmup);
+      return warmup;
+    });
+    return { ...exercise, sets: [...warmups, ...exercise.sets] };
+  });
+}
+
+function addSet(state, payload, now) {
+  if (!state.activeSession || totalSetCount(state.activeSession) >= 400) return state;
+  return updateExercise(state, payload.exerciseIndex, (exercise) => {
+    if (exercise.sets.length >= 100) return exercise;
+    const last = exercise.sets.findLast((set) => set.setType !== "warmup");
+    const set = newSet(exercise, uniqueSetId(exercise, `${state.activeSession.id}-${exercise.exercise_id}-${now}`), { weight: last?.weight, targetReps: last?.targetReps });
+    // Ein AMRAP-Satz bleibt der letzte: Nur dann gilt der AMRAP-Bonus (server/progression.js).
+    const trailingAmrap = exercise.sets.at(-1)?.setType === "amrap";
+    const sets = trailingAmrap ? [...exercise.sets.slice(0, -1), set, exercise.sets.at(-1)] : [...exercise.sets, set];
+    return { ...exercise, sets };
+  });
+}
+
+function adjustTimer(state, payload, now) {
+  if (!state.activeSession || !validNumber(payload.deltaSec, -3600, 3600)) return state;
+  const current = state.restTimer.isRunning ? timerAt(state.restTimer, now).remainingSec : 0;
+  const next = startTimer(current + Number(payload.deltaSec), state.restTimer.mode, now, state.restTimer.exerciseId);
+  next.totalSec = Math.max(next.remainingSec, state.restTimer.totalSec + Number(payload.deltaSec), 0);
+  return { ...state, restTimer: next };
+}
+
+function completeWorkout(state, payload, action) {
+  const response = payload.responsePayload ?? payload;
+  const workout = response.workout ?? response;
+  if (!isId(workout.id)) return state;
+  const alreadySaved = state.history.some((item) => Number(item.id) === Number(workout.id));
+  const routineId = workout.routine_id ?? state.activeSession?.routineId;
+  // Eine wiederholte Antwort (gleiche request_id) kann nach einem neueren
+  // Bootstrap oder Workout eintreffen. Ihre alte Progression darf die aktuelle,
+  // vom Server festgelegte Vorgabe nie überschreiben.
+  const changes = !alreadySaved && Array.isArray(response.progressionChanges) ? response.progressionChanges : [];
+  const updateRoutine = progressionUpdater(state.routines, routineId, changes);
+  const programs = state.programs.map((program) => ({
+    ...program,
+    next_routine_index: !alreadySaved && program.is_active && program.routines?.some((routine) => Number(routine.id) === Number(routineId))
+      ? (program.next_routine_index + 1) % program.routines.length : program.next_routine_index,
+    routines: (program.routines || []).map(updateRoutine),
+  }));
+  const completedRequestId = workout.request_id ?? action.requestId;
+  const matchesCurrent = Boolean(completedRequestId) && state.activeSession?.request_id === completedRequestId;
+  return {
+    ...state,
+    programs,
+    routines: state.routines.map(updateRoutine),
+    history: [workout, ...state.history.filter((item) => Number(item.id) !== Number(workout.id))],
+    activeSession: matchesCurrent ? null : state.activeSession,
+    restTimer: matchesCurrent ? { ...emptyRestTimer } : state.restTimer,
+    lastWorkoutSummary: response,
+  };
+}
+
+// Erfasst auch die passende lineare Vorgabe der nächsten Routine.
+function progressionUpdater(routines, routineId, changes) {
+  const completedRoutine = routines.find((routine) => Number(routine.id) === Number(routineId));
+  const programId = completedRoutine?.program_id;
+  // Wie im Server: Geteilte lineare Übungen steigen im ganzen Programm gemeinsam.
+  const linked = (routine, exercise) => Number(routine.id) === Number(routineId) ||
+    (programId != null && routine.program_id === programId &&
+      completedRoutine.exercises.some((source) => sharesProgression(source, exercise)));
+  return (routine) => ({
+    ...routine,
+    exercises: routine.exercises.map((exercise) => {
+      const change = linked(routine, exercise) && changes.find((item) => item.exercise_id === exercise.exercise_id);
+      return change ? { ...exercise, current_weight: change.newWeight, failure_streak: change.failureStreak } : exercise;
+    }),
+  });
+}
+
 /**
  * Wendet eine Aktion an, ohne den bisherigen Zustand zu verändern. Bei
  * unverändertem Inhalt bleibt auch die Objektreferenz erhalten.
@@ -122,112 +301,18 @@ export function workoutReducer(state, action) {
   const payload = action.payload ?? {};
   const now = Number.isFinite(action.now) ? action.now : Date.now();
   switch (action.type) {
-    case "LOAD_BOOTSTRAP_DATA": {
-      const data = payload.data ?? payload;
-      const programs = Array.isArray(data.programs) ? data.programs : state.programs;
-      return {
-        ...state,
-        programs,
-        routines: Array.isArray(data.routines) ? data.routines : programs.flatMap((program) => program.routines || []),
-        exercises: Array.isArray(data.exercises) ? data.exercises : state.exercises,
-        history: Array.isArray(data.workouts) ? data.workouts : Array.isArray(data.history) ? data.history : state.history,
-      };
-    }
-    case "START_WORKOUT": {
-      if (state.activeSession) return state;
-      const routineId = typeof payload === "object" ? payload.routineId : payload;
-      const routine = state.routines.find((item) => Number(item.id) === Number(routineId));
-      if (!routine?.exercises?.length) return state;
-      const id = payload.requestId || action.requestId || `session-${routine.id}-${now}`;
-      return {
-        ...state,
-        activeSession: {
-          id,
-          request_id: id,
-          routineId: routine.id,
-          routineName: routine.name,
-          programId: routine.program_id,
-          startedAt: new Date(now).toISOString(),
-          notes: "",
-          exercises: routine.exercises.map((exercise) => ({
-            ...exercise,
-            sets: Array.from({ length: numeric(exercise.target_sets, 3, 1, 15, true) }, (_, index) => newSet(exercise, `${id}-${exercise.exercise_id}-${index + 1}`, {
-              setType: exercise.progression_type === "amrap" && index === exercise.target_sets - 1 ? "amrap" : "working",
-            })),
-          })),
-        },
-        restTimer: { ...emptyRestTimer },
-        lastWorkoutSummary: null,
-      };
-    }
-    case "CYCLE_SET_STATUS": {
-      const exercise = state.activeSession?.exercises[payload.exerciseIndex];
-      const set = exercise?.sets[payload.setIndex];
-      if (!set) return state;
-      const nextSet = cycleSet(set);
-      const next = updateExercise(state, payload.exerciseIndex, (current) => ({ ...current, sets: current.sets.map((item, index) => index === payload.setIndex ? nextSet : item) }));
-      return { ...next, restTimer: nextSet.status === "pending" ? { ...emptyRestTimer } : startTimer(nextSet.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, nextSet.status, now, exercise.exercise_id) };
-    }
-    case "UPDATE_SET_DETAILS": {
-      const details = payload.details ?? payload.updates ?? payload;
-      return updateExercise(state, payload.exerciseIndex, (exercise) => {
-        const set = exercise.sets[payload.setIndex];
-        if (!set) return exercise;
-        const next = { ...set };
-        if ("weight" in details && validNumber(details.weight, 0, 500) && Number.isInteger(Number(details.weight) * 4)) next.weight = Number(details.weight);
-        if ("completedReps" in details) {
-          if (details.completedReps === null || details.completedReps === "") next.completedReps = null;
-          else if (validNumber(details.completedReps, 0, 100, true)) next.completedReps = Number(details.completedReps);
-        }
-        if ("rpe" in details) {
-          if (details.rpe === null || details.rpe === "") next.rpe = null;
-          else if (validNumber(details.rpe, 1, 10)) next.rpe = Number(details.rpe);
-        }
-        if (setTypes.includes(details.setType)) {
-          const workCount = exercise.sets.filter((item) => item.setType !== "warmup").length;
-          if (details.setType !== "warmup" || set.setType === "warmup" || workCount > exercise.target_sets) next.setType = details.setType;
-        }
-        next.status = completedStatus(next.completedReps, next.targetReps);
-        return { ...exercise, sets: exercise.sets.map((item, index) => index === payload.setIndex ? next : item) };
-      });
-    }
-    case "LOG_SET": {
-      // Konsole „Satz loggen“: Gewicht und tatsächliche Wiederholungen in einem Schritt
-      // übernehmen und – wie beim Tipp auf den Satz – die passende Pause starten.
-      const exercise = state.activeSession?.exercises[payload.exerciseIndex];
-      if (!exercise?.sets[payload.setIndex] || !validNumber(payload.completedReps, 0, 100, true)) return state;
-      const next = workoutReducer(state, { type: "UPDATE_SET_DETAILS", payload: { exerciseIndex: payload.exerciseIndex, setIndex: payload.setIndex, details: { weight: payload.weight, completedReps: payload.completedReps } }, now });
-      const logged = next.activeSession.exercises[payload.exerciseIndex].sets[payload.setIndex];
-      return { ...next, restTimer: startTimer(logged.status === "success" ? exercise.rest_success_sec : exercise.rest_fail_sec, logged.status, now, exercise.exercise_id) };
-    }
-    case "INJECT_WARMUP_SETS": {
-      const additions = payload.warmupSetsArray ?? payload.warmupSets ?? payload.sets;
-      if (!Array.isArray(additions) || !state.activeSession) return state;
-      const capacity = 400 - totalSetCount(state.activeSession);
-      return updateExercise(state, payload.exerciseIndex, (exercise) => {
-        const incoming = additions.filter(isObject).slice(0, Math.min(capacity, 100 - exercise.sets.length));
-        if (!incoming.length) return exercise;
-        const sets = [...exercise.sets];
-        const warmups = incoming.map((set) => {
-          const warmup = newSet(exercise, uniqueSetId({ sets }, `${state.activeSession.id}-warmup-${exercise.exercise_id}-${now}`), { ...set, setType: "warmup", status: "pending" });
-          sets.push(warmup);
-          return warmup;
-        });
-        return { ...exercise, sets: [...warmups, ...exercise.sets] };
-      });
-    }
-    case "ADD_SET": {
-      if (!state.activeSession || totalSetCount(state.activeSession) >= 400) return state;
-      return updateExercise(state, payload.exerciseIndex, (exercise) => {
-        if (exercise.sets.length >= 100) return exercise;
-        const last = exercise.sets.findLast((set) => set.setType !== "warmup");
-        const set = newSet(exercise, uniqueSetId(exercise, `${state.activeSession.id}-${exercise.exercise_id}-${now}`), { weight: last?.weight, targetReps: last?.targetReps });
-        // Ein AMRAP-Satz bleibt der letzte: Nur dann gilt der AMRAP-Bonus (server/progression.js).
-        const trailingAmrap = exercise.sets.at(-1)?.setType === "amrap";
-        const sets = trailingAmrap ? [...exercise.sets.slice(0, -1), set, exercise.sets.at(-1)] : [...exercise.sets, set];
-        return { ...exercise, sets };
-      });
-    }
+    case "LOAD_BOOTSTRAP_DATA":
+      return loadBootstrap(state, payload);
+    case "START_WORKOUT":
+      return startWorkout(state, payload, action, now);
+    case "CYCLE_SET_STATUS":
+    case "UPDATE_SET_DETAILS":
+    case "LOG_SET":
+      return recordSet(state, payload, now, action.type);
+    case "INJECT_WARMUP_SETS":
+      return insertWarmups(state, payload, now);
+    case "ADD_SET":
+      return addSet(state, payload, now);
     case "REMOVE_SET":
       return updateExercise(state, payload.exerciseIndex, (exercise) => {
         const set = exercise.sets[payload.setIndex];
@@ -243,58 +328,14 @@ export function workoutReducer(state, action) {
       const restTimer = timerAt(state.restTimer, now);
       return restTimer.remainingSec === state.restTimer.remainingSec ? state : { ...state, restTimer };
     }
-    case "ADJUST_REST_TIMER": {
-      if (!state.activeSession || !validNumber(payload.deltaSec, -3600, 3600)) return state;
-      const current = state.restTimer.isRunning ? timerAt(state.restTimer, now).remainingSec : 0;
-      const next = startTimer(current + Number(payload.deltaSec), state.restTimer.mode, now, state.restTimer.exerciseId);
-      next.totalSec = Math.max(next.remainingSec, state.restTimer.totalSec + Number(payload.deltaSec), 0);
-      return { ...state, restTimer: next };
-    }
+    case "ADJUST_REST_TIMER":
+      return adjustTimer(state, payload, now);
     case "STOP_REST_TIMER":
       return { ...state, restTimer: { ...emptyRestTimer } };
     case "UPDATE_SESSION_NOTES":
       return state.activeSession ? { ...state, activeSession: { ...state.activeSession, notes: String(payload.notes ?? "").slice(0, 2000) } } : state;
-    case "COMPLETE_WORKOUT_SUCCESS": {
-      const response = payload.responsePayload ?? payload;
-      const workout = response.workout ?? response;
-      if (!isId(workout.id)) return state;
-      const alreadySaved = state.history.some((item) => Number(item.id) === Number(workout.id));
-      const routineId = workout.routine_id ?? state.activeSession?.routineId;
-      // Eine wiederholte Antwort (gleiche request_id) kann nach einem neueren
-      // Bootstrap oder Workout eintreffen. Ihre alte Progression darf die aktuelle,
-      // vom Server festgelegte Vorgabe nie überschreiben.
-      const changes = !alreadySaved && Array.isArray(response.progressionChanges) ? response.progressionChanges : [];
-      const completedRoutine = state.routines.find((routine) => Number(routine.id) === Number(routineId));
-      const programId = completedRoutine?.program_id;
-      // Wie im Server: Geteilte lineare Übungen steigen im ganzen Programm gemeinsam.
-      const linked = (routine, exercise) => Number(routine.id) === Number(routineId) ||
-        (programId != null && routine.program_id === programId &&
-          completedRoutine.exercises.some((source) => sharesProgression(source, exercise)));
-      const updateRoutine = (routine) => ({
-        ...routine,
-        exercises: routine.exercises.map((exercise) => {
-          const change = linked(routine, exercise) && changes.find((item) => item.exercise_id === exercise.exercise_id);
-          return change ? { ...exercise, current_weight: change.newWeight, failure_streak: change.failureStreak } : exercise;
-        }),
-      });
-      const programs = state.programs.map((program) => ({
-        ...program,
-        next_routine_index: !alreadySaved && program.is_active && program.routines?.some((routine) => Number(routine.id) === Number(routineId))
-          ? (program.next_routine_index + 1) % program.routines.length : program.next_routine_index,
-        routines: (program.routines || []).map(updateRoutine),
-      }));
-      const completedRequestId = workout.request_id ?? action.requestId;
-      const matchesCurrent = Boolean(completedRequestId) && state.activeSession?.request_id === completedRequestId;
-      return {
-        ...state,
-        programs,
-        routines: state.routines.map(updateRoutine),
-        history: [workout, ...state.history.filter((item) => Number(item.id) !== Number(workout.id))],
-        activeSession: matchesCurrent ? null : state.activeSession,
-        restTimer: matchesCurrent ? { ...emptyRestTimer } : state.restTimer,
-        lastWorkoutSummary: response,
-      };
-    }
+    case "COMPLETE_WORKOUT_SUCCESS":
+      return completeWorkout(state, payload, action);
     case "CANCEL_WORKOUT":
       return { ...state, activeSession: null, restTimer: { ...emptyRestTimer } };
     case "DISMISS_WORKOUT_SUMMARY":
@@ -302,6 +343,34 @@ export function workoutReducer(state, action) {
     default:
       return state;
   }
+}
+
+function migrateSession(legacy) {
+  if (!isObject(legacy?.routine) || !Array.isArray(legacy.sets)) return null;
+  return {
+    id: legacy.request_id,
+    request_id: legacy.request_id,
+    routineId: legacy.routine.id,
+    routineName: legacy.routine.name,
+    programId: legacy.routine.program_id,
+    startedAt: legacy.started_at,
+    notes: legacy.notes,
+    exercises: Array.isArray(legacy.routine.exercises) ? legacy.routine.exercises.map((exercise) => ({ ...exercise, sets: legacy.sets.filter((set) => set?.exercise_id === exercise.exercise_id) })) : [],
+  };
+}
+
+function restoreTimer(rawTimer, now) {
+  const restTimer = timerAt({
+    ...emptyRestTimer,
+    ...(isObject(rawTimer) ? rawTimer : {}),
+    isRunning: rawTimer?.isRunning === true,
+    endsAt: Number.isFinite(rawTimer?.endsAt) && rawTimer.endsAt <= now + 3600000 ? rawTimer.endsAt : null,
+    totalSec: numeric(rawTimer?.totalSec, 0, 0, 3600, true),
+    mode: rawTimer?.mode === "fail" ? "fail" : "success",
+    ...(isId(rawTimer?.exerciseId) ? { exerciseId: Number(rawTimer.exerciseId) } : {}),
+  }, now);
+  restTimer.totalSec = Math.max(restTimer.remainingSec, restTimer.totalSec);
+  return restTimer;
 }
 
 /**
@@ -316,18 +385,10 @@ export function workoutReducer(state, action) {
 export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
   const base = { ...initialState, restTimer: { ...emptyRestTimer } };
   const source = isObject(saved?.activeSession) ? saved.activeSession : null;
-  const old = !source && isObject(legacy?.routine) && Array.isArray(legacy.sets) ? legacy : null;
-  const session = source ?? (old ? {
-    id: old.request_id,
-    request_id: old.request_id,
-    routineId: old.routine.id,
-    routineName: old.routine.name,
-    programId: old.routine.program_id,
-    startedAt: old.started_at,
-    notes: old.notes,
-    exercises: Array.isArray(old.routine.exercises) ? old.routine.exercises.map((exercise) => ({ ...exercise, sets: old.sets.filter((set) => set?.exercise_id === exercise.exercise_id) })) : [],
-  } : null);
-  if (!session || !isId(session.routineId) || typeof session.startedAt !== "string" || !Number.isFinite(Date.parse(session.startedAt)) || !Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 20) return base;
+  const session = source ?? migrateSession(legacy);
+  if (!session || !isId(session.routineId)) return base;
+  if (typeof session.startedAt !== "string" || !Number.isFinite(Date.parse(session.startedAt))) return base;
+  if (!Array.isArray(session.exercises) || !session.exercises.length || session.exercises.length > 20) return base;
   // Der Server nimmt nur Trainings der letzten sieben Tage an (validators.js). Ein
   // älterer Stand ließe sich nie mehr speichern und würde die App blockieren.
   if (Date.parse(session.startedAt) < now - MAX_SESSION_AGE_MS) return base;
@@ -351,17 +412,10 @@ export function hydrateWorkoutState(saved, legacy = null, now = Date.now()) {
     };
   });
   if (exercises.length !== session.exercises.length || exercises.some((exercise) => !exercise.sets.length) || new Set(exercises.map((exercise) => exercise.exercise_id)).size !== exercises.length || !count) return base;
-  const rawTimer = old ? { isRunning: Number.isFinite(old.restUntil), endsAt: old.restUntil, totalSec: 0, mode: "success" } : saved.restTimer;
-  const restTimer = timerAt({
-    ...emptyRestTimer,
-    ...(isObject(rawTimer) ? rawTimer : {}),
-    isRunning: rawTimer?.isRunning === true,
-    endsAt: Number.isFinite(rawTimer?.endsAt) && rawTimer.endsAt <= now + 3600000 ? rawTimer.endsAt : null,
-    totalSec: numeric(rawTimer?.totalSec, 0, 0, 3600, true),
-    mode: rawTimer?.mode === "fail" ? "fail" : "success",
-    ...(isId(rawTimer?.exerciseId) ? { exerciseId: Number(rawTimer.exerciseId) } : {}),
-  }, now);
-  restTimer.totalSec = Math.max(restTimer.remainingSec, restTimer.totalSec);
+  const rawTimer = source ? saved.restTimer : {
+    isRunning: Number.isFinite(legacy.restUntil), endsAt: legacy.restUntil, totalSec: 0, mode: "success",
+  };
+  const restTimer = restoreTimer(rawTimer, now);
   return {
     ...base,
     activeSession: { id: requestId, request_id: requestId, routineId: Number(session.routineId), routineName: typeof session.routineName === "string" ? session.routineName : "Training", programId: session.programId, startedAt: new Date(session.startedAt).toISOString(), notes: typeof session.notes === "string" ? session.notes.slice(0, 2000) : "", exercises },

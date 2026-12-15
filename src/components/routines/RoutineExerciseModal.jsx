@@ -67,7 +67,8 @@ function useFeedback() {
       setTouched((current) => (current[path] && (!linked || current[linked]) ? current : { ...current, [path]: true, ...(linked ? { [linked]: true } : {}) }));
       setServer((current) => {
         if (!current?.errors?.[path]) return current;
-        const { [path]: _removed, ...errors } = current.errors;
+        const errors = { ...current.errors };
+        delete errors[path];
         return { ...current, errors };
       });
     },
@@ -123,11 +124,15 @@ export function ServerErrorBanner({ error, describe = (path) => path }) {
   }, [error]);
   if (!error) return null;
   const entries = Object.entries(error.errors || {});
+  const suffix = error.status ? ` (HTTP ${error.status})` : "";
+  const title = error.status === 400
+    ? "Der Server hat die Eingaben abgelehnt (HTTP 400)"
+    : "Speichern fehlgeschlagen" + suffix;
   return (
     <div ref={ref} className="server-error-banner" role="alert">
       <ServerCrash size={19} />
       <div>
-        <strong>{error.status === 400 ? "Der Server hat die Eingaben abgelehnt (HTTP 400)" : `Speichern fehlgeschlagen${error.status ? ` (HTTP ${error.status})` : ""}`}</strong>
+        <strong>{title}</strong>
         {entries.length ? (
           <ul>{entries.map(([path, message]) => <li key={path}><span>{describe(path)}:</span> {message}</li>)}</ul>
         ) : (
@@ -139,6 +144,7 @@ export function ServerErrorBanner({ error, describe = (path) => path }) {
 }
 
 function ValidatedInput({ id, label, unit, value, error, invalid = !!error, onChange, onBlur, hint, numeric = true, ...props }) {
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div className="vfield">
       <label htmlFor={id}>{label}</label>
@@ -152,7 +158,7 @@ function ValidatedInput({ id, label, unit, value, error, invalid = !!error, onCh
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           aria-invalid={invalid ? "true" : "false"}
-          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          aria-describedby={error ? `${id}-error` : hintId}
           className={`${numeric ? "font-mono" : ""} ${invalid ? "border-red-500 focus-visible:outline-red-500" : ""}`}
           {...props}
         />
@@ -311,7 +317,7 @@ function RoutineForm({ routine, program, catalog, refresh, notify, onClose }) {
     <form ref={formRef} onSubmit={submit} className="form-stack" noValidate>
       <ServerErrorBanner error={feedback.server} describe={describe} />
       <p className="muted">{routine ? "Name, Reihenfolge, Übungen und Progressionsregeln anpassen." : `Ein neuer Trainingstag für ${program.name}.`}</p>
-      <ValidatedInput id={`${id}-name`} label="Name des Trainingstags" numeric={false} value={name} placeholder="z. B. Upper Body – Kraft" error={feedback.visible("name", errors.name)} hint="3–60 Zeichen" onChange={(value) => { feedback.touch("name"); setName(value); }} autoFocus={!routine} maxLength={80} />
+      <ValidatedInput id={`${id}-name`} label="Name des Trainingstags" numeric={false} value={name} placeholder="z. B. Upper Body – Kraft" error={feedback.visible("name", errors.name)} hint="3–60 Zeichen" onChange={(value) => { feedback.touch("name"); setName(value); }} maxLength={80} />
       <div className="routine-editor-list">
         {items.map((item, index) => {
           const prefix = `exercises.${index}.`;
@@ -420,7 +426,7 @@ function ExerciseForm({ routine: initialRoutine, program, catalog, refresh, noti
       </div>
       {source === "custom" ? (
         <div className="custom-exercise-fields">
-          <ValidatedInput id={`${id}-exercise-name`} label="Übungsname" numeric={false} value={custom.name} placeholder="z. B. Cable Face Pull" hint="3–60 Zeichen, wird auch im Übungskatalog gespeichert" error={feedback.visible("exercise.name", errors["exercise.name"])} onChange={(value) => { feedback.touch("exercise.name"); setCustom((current) => ({ ...current, name: value })); }} autoFocus maxLength={80} />
+          <ValidatedInput id={`${id}-exercise-name`} label="Übungsname" numeric={false} value={custom.name} placeholder="z. B. Cable Face Pull" hint="3–60 Zeichen, wird auch im Übungskatalog gespeichert" error={feedback.visible("exercise.name", errors["exercise.name"])} onChange={(value) => { feedback.touch("exercise.name"); setCustom((current) => ({ ...current, name: value })); }} maxLength={80} />
           <div className="vfield-grid">
             <SelectField id={`${id}-muscle`} label="Muskelgruppe" value={custom.muscle_group} error={feedback.visible("exercise.muscle_group")} onChange={(value) => setCustom((current) => ({ ...current, muscle_group: value }))}>
               {Object.entries(muscleNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

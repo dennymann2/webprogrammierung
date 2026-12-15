@@ -3,7 +3,10 @@
 .analytics-page > .page-title { margin-bottom: 10px; }
 
 /* Die Auswahl bleibt auf schmalen Bildschirmen horizontal scrollbar. */
-.exercise-pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: thin; }
+.exercise-pills { min-width: 0; border: 0; display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; }
+@supports (scrollbar-width: thin) {
+  .exercise-pills { scrollbar-width: thin; }
+}
 .exercise-pills button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
 .exercise-pills button:hover { color: var(--text); border-color: #3f3f46; }
 .exercise-pills button.active { background: var(--accent); border-color: var(--accent); color: #09090b; }
@@ -17,7 +20,7 @@
 .kpi-value { margin-top: 8px; font-size: clamp(28px, 3vw, 38px); font-weight: 650; letter-spacing: -1.2px; line-height: 1.05; white-space: nowrap; }
 .kpi-value small { color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; }
 .kpi-detail { color: #d4d4d8; font-size: 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.kpi-foot { margin-top: auto; padding-top: 8px; color: #71717a; font-size: 11px; line-height: 1.5; }
+.kpi-foot { margin-top: auto; padding-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .kpi-trend { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 650; }
 .kpi-trend.is-up { background: var(--accent-soft); color: var(--accent-ink); }
 
@@ -26,7 +29,7 @@
 .progress-chart-head, .analytics-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .progress-chart-head .eyebrow, .analytics-panel-head .eyebrow { color: var(--muted); font-size: 10px; }
 .progress-chart-head h2, .analytics-panel-head h2 { font-size: 18px; letter-spacing: -.4px; margin-top: 4px; }
-.metric-switch { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); }
+.metric-switch { display: inline-flex; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg); }
 .metric-switch button { min-height: 36px; padding: 0 13px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .metric-switch button:hover { color: var(--text); }
 .metric-switch button.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -36,7 +39,7 @@
 .progress-chart-readout > div { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; }
 .progress-chart-readout .is-up { color: var(--accent-ink); font-weight: 600; }
 .progress-chart-frame { position: relative; margin: 0 -6px; border-radius: 10px; touch-action: pan-y; }
-.progress-chart-frame:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress-chart-frame:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .progress-chart-frame svg { display: block; overflow: visible; }
 .progress-grid line { stroke: rgb(255 255 255 / .07); stroke-width: 1; }
 .progress-grid text, .progress-x-label { fill: #8b8b94; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11px; }
@@ -56,7 +59,7 @@
 .progress-tooltip span { color: var(--muted); font-size: 11px; }
 .progress-tooltip small { color: #d4d4d8; font-size: 11px; }
 .progress-tooltip .gold-badge { align-self: flex-start; margin-top: 4px; color: var(--gold); }
-.chart-note { margin-top: 10px; color: #71717a; font-size: 11px; line-height: 1.6; }
+.chart-note { margin-top: 10px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 
 /* Unterer Bereich */
 .analytics-bottom { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -68,15 +71,15 @@
 .muscle-bar-label { font-size: 13px; font-weight: 600; }
 .muscle-bar-track { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .muscle-bar-fill { display: block; height: 100%; min-width: 0; border-radius: 6px; background: var(--accent); transition: width .4s ease; }
-.muscle-bars li.is-empty .muscle-bar-label, .muscle-bars li.is-empty .muscle-bar-value { color: #71717a; }
+.muscle-bars li.is-empty .muscle-bar-label, .muscle-bars li.is-empty .muscle-bar-value { color: var(--muted); }
 .muscle-bar-value { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .muscle-bar-value strong { font-size: 14px; }
-.muscle-bar-value small { color: #71717a; font-size: 11px; min-width: 32px; text-align: right; }
+.muscle-bar-value small { color: var(--muted); font-size: 11px; min-width: 32px; text-align: right; }
 .recent-sessions ul { list-style: none; margin: 12px 0 0; padding: 0; }
 .recent-sessions a { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto 16px; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; }
 .recent-sessions li:last-child a { border-bottom: 0; }
 .recent-sessions a:hover { color: var(--accent-ink); }
-.recent-sessions a > svg { color: #71717a; }
+.recent-sessions a > svg { color: var(--muted); }
 .recent-date { color: var(--muted); font-size: 12px; }
 .recent-set, .recent-1rm { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .recent-1rm { color: var(--muted); font-size: 12px; }

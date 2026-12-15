@@ -3,7 +3,8 @@
  * Komponenten halten die ausgewählten Werte und verarbeiten Änderungen.
  */
 
-import React, { useEffect, useRef } from "react";
+import React from "react";
+import useModalDialog from "../utils/useModalDialog.js";
 import { X } from "lucide-react";
 import "./components.css";
 
@@ -97,10 +98,10 @@ export function LiReadout({ label, value, unit, size = "l", delta, trend, captio
  * @param {!Object} props Zustände der Segmente und gemeinsame Textalternative.
  * @return {!React.ReactElement}
  */
-export function LiSegments({ states, label }) {
+export function LiSegments({ segments, label }) {
   return (
     <div className="li-segments" role="img" aria-label={label}>
-      {states.map((state, i) => <span key={i} data-state={state} />)}
+      {segments.map(({ id, state }) => <span key={id} data-state={state} />)}
     </div>
   );
 }
@@ -115,7 +116,7 @@ export function LiSetCells({ sets, onSelect }) {
   return (
     <div className="li-set-cells">
       {sets.map((set, i) => (
-        <button key={i} type="button" className="li-set-cell" data-state={set.state} aria-label={`Satz ${i + 1}: ${set.reps} Wdh., ${stateNames[set.state]}`} onClick={() => onSelect?.(i)}>
+        <button key={set.id} type="button" className="li-set-cell" data-state={set.state} aria-label={`Satz ${i + 1}: ${set.reps} Wdh., ${stateNames[set.state]}`} onClick={() => onSelect?.(i)}>
           {set.reps}
         </button>
       ))}
@@ -139,12 +140,15 @@ export function LiTag({ variant, children }) {
  * @return {!React.ReactElement}
  */
 export function LiAlert({ variant, label, children }) {
-  return (
-    <div className={cx("li-alert", variant && `li-alert--${variant}`)} role={variant === "danger" ? "alert" : "status"}>
+  const className = cx("li-alert", variant && `li-alert--${variant}`);
+  const message = (
+    <>
       <span className="li-label">{label}</span>
-      <p className="li-body">{children}</p>
-    </div>
+      <span className="li-body">{children}</span>
+    </>
   );
+  if (variant === "danger") return <div className={className} role="alert">{message}</div>;
+  return <output className={className}>{message}</output>;
 }
 
 /**
@@ -178,7 +182,7 @@ export function LiStepper({ label, value, unit, step = 1, min = 0, max = Infinit
  * @return {!React.ReactElement}
  */
 export function LiNudge({ label, unit, value, step, min = 0, max = Infinity, onChange }) {
-  const amount = `${kg.format(step)}${unit ? ` ${unit}` : ""}`;
+  const amount = unit ? `${kg.format(step)} ${unit}` : kg.format(step);
   const set = (next) => onChange(Math.min(max, Math.max(min, Math.round(next * 100) / 100)));
   return (
     <div className="li-field">
@@ -201,7 +205,8 @@ export function LiNudge({ label, unit, value, step, min = 0, max = Infinity, onC
 export function LiDial({ remaining, total, size = 200, stroke = 6, center = true, done = false }) {
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
-  const progress = done ? 1 : total ? remaining / total : 0;
+  const fraction = total ? remaining / total : 0;
+  const progress = done ? 1 : fraction;
   const mmss = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
   return (
     <div className="li-dial" data-state={done ? "done" : undefined} role={center ? "timer" : undefined} aria-label={center ? `Pause ${mmss}` : undefined} aria-hidden={center ? undefined : true}>
@@ -227,27 +232,9 @@ export function LiDial({ remaining, total, size = 200, stroke = 6, center = true
  * @return {!React.ReactElement}
  */
 export function LiDialog({ title, wide, onClose, children }) {
-  const ref = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement;
-    const dialog = ref.current;
-    dialog.showModal();
-    const cancel = (event) => {
-      event.preventDefault();
-      closeRef.current();
-    };
-    dialog.addEventListener("cancel", cancel);
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog.removeEventListener("cancel", cancel);
-      document.body.style.overflow = "";
-      previous?.focus?.();
-    };
-  }, []);
+  const ref = useModalDialog(onClose);
   return (
-    <dialog ref={ref} className={cx("li-dialog", wide && "li-dialog--wide")} aria-label={title} onClick={(event) => { if (event.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={cx("li-dialog", wide && "li-dialog--wide")} aria-label={title}>
       <header className="li-dialog__head">
         <h2 className="li-title-s">{title}</h2>
         <LiButton variant="ghost" icon={X} aria-label="Schließen" onClick={onClose} />

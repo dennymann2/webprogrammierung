@@ -36,7 +36,7 @@ input[type="number"], .weight, .set-number, .elapsed-time strong, .rest-timer > 
 .gold-badge.is-large { padding: 4px 10px; font-size: 11px; }
 .status-dot, .pulse-dot { background: var(--accent); box-shadow: none; }
 .icon-button:hover { background: var(--surface-2); }
-.error-box { background: rgb(239 68 68 / .08); border-color: rgb(239 68 68 / .25); color: #fca5a5; }
+.error-box { background: #281a1c; border-color: rgb(239 68 68 / .25); color: #fca5a5; }
 .field-error { color: #fca5a5; }
 .modal { background: var(--surface); border-color: #343439; border-radius: 20px; }
 .modal-header { background: var(--surface); border-color: var(--border); }

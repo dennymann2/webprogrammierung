@@ -14,7 +14,11 @@ import { athlete } from "./athlete";
  *     Bogenmaß sowie Bewegungsphase von 0 bis 1, Größenanpassung und Freigabe.
  */
 export function mount(canvas, exercise) {
-  const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true});
+  // Ohne WebGL 2 zeigt Model das Standbild. Erst mit einem gültigen Kontext
+  // darf Three.js die Shader und Texturen für diese Ansicht anlegen.
+  const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+  if (!context) throw new Error("WebGL 2 ist nicht verfügbar.");
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(31, 1, .05, 30);

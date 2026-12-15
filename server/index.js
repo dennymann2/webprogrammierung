@@ -14,9 +14,9 @@ import db, {
   getWorkout,
   getWorkouts,
   createRoutine,
+  insertConfig,
 } from "./db.js";
 import {
-  ROUTINE_DEFAULTS,
   validateExercise,
   validateRoutine,
   validateRoutineExercise,
@@ -153,16 +153,17 @@ function syncLinkedWeights(programId, config) {
       sibling.id,
     );
 }
-const configColumns = Object.keys(ROUTINE_DEFAULTS).filter(
-  (key) => key !== "failure_streak",
-);
-const updateConfig = db.prepare(
-  `UPDATE routine_exercises SET ${configColumns.map((key) => `${key}=@${key}`).join(", ")}, sort_order=@sort_order WHERE id=@id`,
-);
-const insertConfig = db.prepare(
-  `INSERT INTO routine_exercises (routine_id, exercise_id, sort_order, failure_streak, ${configColumns.join(",")})
-  VALUES (@routine_id, @exercise_id, @sort_order, 0, ${configColumns.map((key) => `@${key}`).join(",")})`,
-);
+// Beim Bearbeiten einer Vorgabe bleiben die bisherigen Fehlversuche erhalten.
+const updateConfig = db.prepare(`
+  UPDATE routine_exercises SET
+    target_sets=@target_sets, target_reps_min=@target_reps_min,
+    target_reps_max=@target_reps_max, current_weight=@current_weight,
+    rest_success_sec=@rest_success_sec, rest_fail_sec=@rest_fail_sec,
+    progression_type=@progression_type, weight_increment=@weight_increment,
+    deload_threshold=@deload_threshold, deload_percent=@deload_percent,
+    sort_order=@sort_order
+  WHERE id=@id
+`);
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
 app.get("/api/bootstrap", (_req, res) => {

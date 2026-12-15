@@ -4,13 +4,18 @@ import WorkoutSummaryModal from "../components/workout/WorkoutSummaryModal";
 import { LiAlert, LiButton, LiDial, LiIcon, LiLabel, LiNudge, LiPanel, LiReadout, LiSegments, LiSetCells, LiStepper, LiTabs, LiTag } from "./primitives";
 import "./system-page.css";
 
+// In der statischen Vorschau bezeichnet jede Position einen festen Satz oder eine Woche.
+function demoSegments(states) {
+  return states.map((state, position) => ({ id: position + 1, state }));
+}
+
 // Beispieldaten im Format der API-Antwort nach dem Trainingsabschluss.
 const sampleSummary = {
   workout: {
     routine_name: "Workout A",
     duration_sec: 3120,
     total_volume: 4250,
-    sets: [...Array(14).fill({ set_type: "working", completed_reps: 5, target_reps: 5 }), { set_type: "working", completed_reps: 4, target_reps: 5 }],
+    sets: [...new Array(14).fill({ set_type: "working", completed_reps: 5, target_reps: 5 }), { set_type: "working", completed_reps: 4, target_reps: 5 }],
   },
   newPRs: [{ set_id: 1, exerciseName: "Squat", weight: 90, reps: 5, estimated1RM: 105 }],
   progressionChanges: [
@@ -102,7 +107,7 @@ const allColors = colorGroups.flatMap(([, names]) => names);
 function luminance(hex) {
   const value = hex.replace("#", "");
   if (value.length !== 6) return null;
-  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const channels = [0, 2, 4].map((i) => Number.parseInt(value.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 function contrast(a, b) {
@@ -137,18 +142,18 @@ export default function DesignSystemPage() {
   const [replay, setReplay] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [sets, setSets] = useState([
-    { reps: 5, state: "hit" },
-    { reps: 5, state: "hit" },
-    { reps: 5, state: "active" },
-    { reps: 5, state: "planned" },
-    { reps: 5, state: "planned" },
+    { id: 1, reps: 5, state: "hit" },
+    { id: 2, reps: 5, state: "hit" },
+    { id: 3, reps: 5, state: "active" },
+    { id: 4, reps: 5, state: "planned" },
+    { id: 5, reps: 5, state: "planned" },
   ]);
   const logSet = () => {
     setSets((current) => {
       const index = current.findIndex((set) => set.state === "active");
       if (index === -1) return current;
       return current.map((set, i) => {
-        if (i === index) return { reps, state: reps >= 5 ? "hit" : "miss" };
+        if (i === index) return { ...set, reps, state: reps >= 5 ? "hit" : "miss" };
         if (i === index + 1) return { ...set, state: "active" };
         return set;
       });
@@ -238,8 +243,8 @@ export default function DesignSystemPage() {
 
         <Section id="bewegung" title="Bewegung" intro="Schnell, linear wirkend, ohne Federn. Segmente füllen sich nacheinander. Keine Hochzähl-Animationen, kein Pulsieren.">
           <div className="ds-sub" key={replay}>
-            <LiSegments label="Sätze 3 von 5" states={["hit", "hit", "active", "off", "off"]} />
-            <LiSegments label="Programmwoche 6 von 12" states={Array.from({ length: 12 }, (_, i) => (i < 5 ? "on" : i === 5 ? "active" : "off"))} />
+            <LiSegments label="Sätze 3 von 5" segments={demoSegments(["hit", "hit", "active", "off", "off"])} />
+            <LiSegments label="Programmwoche 6 von 12" segments={demoSegments([...new Array(5).fill("on"), "active", ...new Array(6).fill("off")])} />
             <div><LiButton onClick={() => setReplay((n) => n + 1)}>Neu abspielen</LiButton></div>
           </div>
         </Section>
@@ -268,7 +273,7 @@ export default function DesignSystemPage() {
 
           <div className="ds-sub">
             <h3 className="li-title-m">Display · Set cells</h3>
-            <LiSetCells sets={[{ reps: 5, state: "hit" }, { reps: 4, state: "miss" }, { reps: 5, state: "active" }, { reps: 5, state: "planned" }, { reps: 5, state: "skipped" }]} />
+            <LiSetCells sets={[{ id: 1, reps: 5, state: "hit" }, { id: 2, reps: 4, state: "miss" }, { id: 3, reps: 5, state: "active" }, { id: 4, reps: 5, state: "planned" }, { id: 5, reps: 5, state: "skipped" }]} />
             <p className="li-body-s">geschafft · verfehlt (tatsächliche Wdh.) · aktuell · geplant · übersprungen</p>
           </div>
 

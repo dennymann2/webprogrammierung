@@ -3,7 +3,7 @@ import { Dumbbell as DumbbellIcon, Box, Pause, Play, Rotate3D, RotateCcw } from 
 import { LiButton, LiDialog } from "../design/primitives";
 import { muscleNames } from "../lib";
 
-const exercises = ["Squat", "Bench Press", "Deadlift", "Overhead Press", "Barbell Row", "Pull-ups", "Incline Dumbbell Press", "Romanian Deadlift", "Lat Pulldown", "Leg Press", "Lateral Raise", "Barbell Curl"];
+const exercises = new Set(["Squat", "Bench Press", "Deadlift", "Overhead Press", "Barbell Row", "Pull-ups", "Incline Dumbbell Press", "Romanian Deadlift", "Lat Pulldown", "Leg Press", "Lateral Raise", "Barbell Curl"]);
 const slug = name => name ? name.toLowerCase().replaceAll(" ", "-") : "barbell";
 
 /**
@@ -16,7 +16,7 @@ const slug = name => name ? name.toLowerCase().replaceAll(" ", "-") : "barbell";
 export function ExerciseView({exercise, preview}) {
   const [open, setOpen] = useState(false);
   const {name, muscle_group} = exercise;
-  if (!exercises.includes(name)) return preview ? <DumbbellIcon /> : null;
+  if (!exercises.has(name)) return preview ? <DumbbellIcon /> : null;
   return <>
     {preview ? <button className="model-preview" aria-label={name + " in 3D ansehen"} onClick={() => setOpen(true)}>
       <img alt="" src={"/models/" + slug(name) + ".webp"} /><Box size={14} />

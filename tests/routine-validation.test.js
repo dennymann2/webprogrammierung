@@ -92,3 +92,13 @@ test("payloads contain numbers and rule labels describe the progression", () => 
   );
   assert.equal(progressionRule({ progression_type: "amrap", target_reps_min: 5 }), "AMRAP: 5+ Wdh. im letzten Satz");
 });
+
+test("Dezimalfelder akzeptieren Komma und Punkt, aber keine ungültigen oder unendlichen Werte", () => {
+  assert.equal(parseNumber("  -,25 "), -0.25);
+  assert.equal(parseNumber(".5"), 0.5);
+  assert.equal(parseNumber("10."), 10);
+  assert.equal(parseNumber("0"), 0);
+  for (const value of ["", ".", "-", "2,5.1", "3e2", "8 kg", "1".repeat(500), "2".repeat(5000) + "x"]) {
+    assert.ok(Number.isNaN(parseNumber(value)));
+  }
+});

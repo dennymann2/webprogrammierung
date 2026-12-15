@@ -3,13 +3,12 @@
  * Verwaltung von Übungen und Programmen.
  */
 
-import React, { useEffect, useRef } from "react";
+import React from "react";
+import useModalDialog from "./utils/useModalDialog.js";
 import {
-  ArrowRight,
   Dumbbell,
   X,
   AlertCircle,
-  Check,
   LoaderCircle,
   TrendingUp,
   Trophy,
@@ -208,33 +207,12 @@ export function ExerciseRow({ exercise, index, trailing }) {
  * @return {!React.ReactElement}
  */
 export function Modal({ title, children, onClose, wide = false }) {
-  const ref = useRef(null),
-    closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const previous = document.activeElement;
-    const dialog = ref.current;
-    dialog.showModal();
-    const cancel = (e) => {
-      e.preventDefault();
-      closeRef.current();
-    };
-    dialog.addEventListener("cancel", cancel);
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog.removeEventListener("cancel", cancel);
-      document.body.style.overflow = "";
-      previous?.focus?.();
-    };
-  }, []);
+  const ref = useModalDialog(onClose);
   return (
     <dialog
       ref={ref}
-      className={`modal ${wide ? "wide" : ""}`}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-    >
+      aria-label={title}
+      className={`modal ${wide ? "wide" : ""}`}>
       <div className="modal-header">
         <h2>{title}</h2>
         <button
@@ -277,16 +255,12 @@ export function ChangeBadge({ change }) {
  */
 export function Progress({ value }) {
   return (
-    <div
+    <progress
       className="progress-track"
-      role="progressbar"
       aria-label="Trainingsfortschritt"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(value)}
-    >
-      <div style={{ width: `${Math.min(100, value)}%` }} />
-    </div>
+      max={100}
+      value={value}
+    />
   );
 }
 

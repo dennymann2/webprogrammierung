@@ -34,7 +34,12 @@ export default function SetInspectorModal({ exercise, set, index, onSave, onRemo
   // Löschen und Umwandeln in Aufwärmsätze müssen die Mindestzahl
   // an Arbeitssätzen der Routine erhalten.
   const protectedSet = set.setType !== "warmup" && workingCount <= exercise.target_sets;
-  const repsState = reps === null ? "pending" : reps >= set.targetReps ? "success" : "fail";
+  const result = reps >= set.targetReps ? "success" : "fail";
+  const repsState = reps === null ? "pending" : result;
+  const decrease = (value) => {
+    if (value === null) return set.targetReps;
+    return value === 0 ? null : value - 1;
+  };
   const step = (delta) => setWeight((value) => clamp(toQuarterKg(Number(value) + delta), 0, 500));
 
   const save = (event) => {
@@ -66,7 +71,7 @@ export default function SetInspectorModal({ exercise, set, index, onSave, onRemo
         <div className="li-field">
           <span className="li-label">Wdh. · Ziel {set.setType === "amrap" ? `${set.targetReps}+` : set.targetReps}</span>
           <div className="li-stepper">
-            <button type="button" aria-label="Eine Wiederholung weniger" onClick={() => setReps((value) => (value === null ? set.targetReps : value === 0 ? null : value - 1))}>−</button>
+            <button type="button" aria-label="Eine Wiederholung weniger" onClick={() => setReps(decrease)}>−</button>
             <span className="li-stepper__value" aria-live="polite">
               <span><span className="li-numeric-l" style={{ color: repsColors[repsState] }}>{reps ?? "–"}</span><span className="li-unit">{repsLabels[repsState]}</span></span>
             </span>

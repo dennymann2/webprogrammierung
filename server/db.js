@@ -214,10 +214,19 @@ export function getWorkouts() {
     .map(({ id }) => getWorkout(id));
 }
 
-const configKeys = Object.keys(ROUTINE_DEFAULTS);
-const insertConfig = db.prepare(
-  `INSERT INTO routine_exercises (routine_id, exercise_id, sort_order, ${configKeys.join(",")}) VALUES (@routine_id, @exercise_id, @sort_order, ${configKeys.map((key) => `@${key}`).join(",")})`,
-);
+// Neue Übungsvorgaben beginnen immer ohne Fehlversuche. Die Spalten sind
+// fest vorgegeben, alle vom Benutzer beeinflussbaren Werte werden gebunden.
+export const insertConfig = db.prepare(`
+  INSERT INTO routine_exercises (
+    routine_id, exercise_id, sort_order, target_sets, target_reps_min,
+    target_reps_max, current_weight, rest_success_sec, rest_fail_sec,
+    progression_type, weight_increment, deload_threshold, deload_percent, failure_streak
+  ) VALUES (
+    @routine_id, @exercise_id, @sort_order, @target_sets, @target_reps_min,
+    @target_reps_max, @current_weight, @rest_success_sec, @rest_fail_sec,
+    @progression_type, @weight_increment, @deload_threshold, @deload_percent, 0
+  )
+`);
 
 /**
  * Speichert Routine und Übungsvorgaben in einer Transaktion. Ohne vorgegebene
@@ -442,6 +451,10 @@ function seed() {
     const totalVolume = sets
       .filter((set) => set.set_type !== "warmup")
       .reduce((sum, set) => sum + set.weight * set.reps, 0);
+    const notes = {
+      2: "Letzter Banksatz war schwer – nächstes Mal wiederholen.",
+      7: "Guter Fokus heute. Technik fühlt sich stabil an.",
+    };
     const workoutId = Number(
       insertWorkout.run(
         routine.id,
@@ -450,11 +463,7 @@ function seed() {
         completion.toISOString(),
         duration,
         totalVolume,
-        index === 7
-          ? "Guter Fokus heute. Technik fühlt sich stabil an."
-          : index === 2
-            ? "Letzter Banksatz war schwer – nächstes Mal wiederholen."
-            : "",
+        notes[index] ?? "",
       ).lastInsertRowid,
     );
     sets.forEach((set) =>

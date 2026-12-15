@@ -115,7 +115,7 @@ export default function WgerExplorer({ data, refresh, notify }) {
       <div className="wger-search">
         <div className="search-input">
           <Search size={18} />
-          <input type="search" aria-label="Wger-Übungen durchsuchen" placeholder="Englischen Begriff suchen, z. B. Bench, Curl, Squat …" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus maxLength={100} />
+          <input type="search" aria-label="Wger-Übungen durchsuchen" placeholder="Englischen Begriff suchen, z. B. Bench, Curl, Squat …" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} />
           {pending ? <LoaderCircle size={17} className="spin search-spinner" aria-label="Suche läuft" /> : query && <button type="button" aria-label="Suche zurücksetzen" onClick={() => setQuery("")}><X size={16} /></button>}
         </div>
         <div className="suggestion-chips" aria-label="Vorschläge">
@@ -124,10 +124,10 @@ export default function WgerExplorer({ data, refresh, notify }) {
       </div>
       <ErrorBox error={error} />
       {result && (
-        <div className={`source-note ${result.fallback ? "is-fallback" : ""}`} role="status">
+        <output className={`source-note ${result.fallback ? "is-fallback" : ""}`}>
           {result.fallback ? <WifiOff size={16} /> : <span className="status-dot" />}
           <span>{result.fallback ? result.message || "Wger ist gerade nicht erreichbar. Du siehst den Offline-Katalog." : `${exercises.length} Live-Treffer von wger.de für „${debounced}“`}</span>
-        </div>
+        </output>
       )}
       {!result && !pending && !error && (
         <Empty icon={Globe2} title="Suchbegriff eingeben" text="Mindestens zwei Buchstaben. Die Suche startet automatisch." />

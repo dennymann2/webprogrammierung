@@ -19,7 +19,7 @@ const trends = { increase: "up", deload: "down", maintain: "flat" };
 export function progressionDetail(change) {
   const delta = Number(change.newWeight) - Number(change.oldWeight);
   const reason = String(change.reason ?? "").replace(/\.$/, "");
-  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "±";
+  const sign = { 1: "+", 0: "±", "-1": "−" }[Math.sign(delta)];
   return { delta: `${sign}${formatKg(Math.abs(delta))} kg`, reason, trend: trends[change.action] ?? "flat" };
 }
 

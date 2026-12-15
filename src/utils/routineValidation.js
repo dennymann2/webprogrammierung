@@ -30,10 +30,11 @@ export const PROGRESSION_FIELDS = [
  * @return {number} Gelesene Zahl oder NaN bei leerer oder ungültiger Eingabe.
  */
 export function parseNumber(value) {
-  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  if (typeof value === "number") return Number.isFinite(value) ? value : Number.NaN;
   const text = String(value ?? "").trim().replace(",", ".");
-  if (!text || !/^-?(\d+\.?\d*|\.\d+)$/.test(text)) return NaN;
-  return Number(text);
+  if (!text || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return Number.NaN;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : Number.NaN;
 }
 
 const formatBound = (value) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);

@@ -59,11 +59,15 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
     // Zeichenzahl geschätzt (Monospace, 11 px ≈ 6,7 px je Zeichen). Das erste
     // Label ist linksbündig, das letzte rechtsbündig, alle anderen zentriert.
     // Das letzte Datum wird immer gezeigt und verdrängt notfalls Vorgänger.
-    const anchorOf = (index) => (points.length < 2 ? "middle" : index === 0 ? "start" : index === points.length - 1 ? "end" : "middle");
+    const anchorOf = (index) => {
+      if (points.length < 2) return "middle";
+      if (index === 0) return "start";
+      return index === points.length - 1 ? "end" : "middle";
+    };
     const extent = (point, index) => {
       const w = date(point.session.date).length * 6.7;
       const anchor = anchorOf(index);
-      const left = anchor === "start" ? point.x : anchor === "end" ? point.x - w : point.x - w / 2;
+      const left = point.x - { start: 0, middle: w / 2, end: w }[anchor];
       return { point, anchor, left, right: left + w };
     };
     const xLabels = [];
@@ -93,19 +97,17 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
     });
     setActive(nearest);
   }
-  function handleKey(event) {
-    if (!geometry) return;
-    const last = geometry.points.length - 1;
-    const moves = { ArrowLeft: -1, ArrowRight: 1 };
-    if (event.key in moves) setActive((current) => Math.min(last, Math.max(0, (current ?? last) + moves[event.key])));
-    else if (event.key === "Home") setActive(0);
-    else if (event.key === "End") setActive(last);
-    else if (event.key === "Escape") setActive(null);
-    else return;
-    event.preventDefault();
-  }
-
-  const tooltipSide = activePoint && (activePoint.x < 110 ? "start" : activePoint.x > width - 110 ? "end" : "center");
+  // Die native Bereichsauswahl übernimmt Pfeile, Pos1 und Ende.
+  // Der sichtbare Fokus bleibt am Diagramm, die Datentabelle bleibt lesbar.
+  const cursor = activePoint ? active : sessions.length - 1;
+  const selection = sessions[cursor];
+  const valueText = date(selection.date, { year: "numeric" }) + ", " + kg(selection[metric]);
+  let tooltipSide = "center";
+  if (activePoint?.x < 110) tooltipSide = "start";
+  else if (activePoint?.x > width - 110) tooltipSide = "end";
+  const direction = Math.sign(delta);
+  const deltaClass = { 1: "is-up", 0: "", "-1": "is-down" }[direction];
+  const sign = { 1: "+", 0: "±", "-1": "−" }[direction];
 
   return (
     <section className="panel progress-chart" aria-labelledby={`${gradientId}-title`}>
@@ -114,13 +116,14 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
           <span className="eyebrow">VERLAUF · {exerciseName}</span>
           <h2 id={`${gradientId}-title`}>{config.label}</h2>
         </div>
-        <div className="metric-switch" role="group" aria-label="Metrik wählen">
+        <fieldset className="metric-switch">
+          <legend className="sr-only">Metrik wählen</legend>
           {Object.entries(CHART_METRICS).map(([key, item]) => (
             <button key={key} type="button" className={metric === key ? "active" : ""} aria-pressed={metric === key} onClick={() => { setMetric(key); setActive(null); }}>
               {item.tab}
             </button>
           ))}
-        </div>
+        </fieldset>
       </header>
 
       <div className="progress-chart-readout">
@@ -128,23 +131,27 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
         <div>
           <span>Letztes Training · {date(latest.date, { year: "numeric" })}</span>
           {delta !== null && (
-            <span className={delta > 0 ? "is-up" : delta < 0 ? "is-down" : ""}>
-              {delta > 0 ? "+" : delta < 0 ? "−" : "±"}{number(Math.abs(delta), 1)} kg seit {date(first.date)}
+            <span className={deltaClass}>
+              {sign}{number(Math.abs(delta), 1)} kg seit {date(first.date)}
             </span>
           )}
         </div>
       </div>
 
-      <div
-        ref={frameRef}
-        className="progress-chart-frame"
-        tabIndex={0}
-        onKeyDown={handleKey}
-        onFocus={() => setActive((current) => current ?? (geometry ? geometry.points.length - 1 : null))}
-        onBlur={() => setActive(null)}
-        aria-label={`${config.label} für ${exerciseName}, ${sessions.length} Trainings. Mit den Pfeiltasten durch die Datenpunkte wechseln.`}
-        aria-describedby={`${gradientId}-live`}
-      >
+      <div ref={frameRef} className="progress-chart-frame">
+        <input
+          className="sr-only"
+          type="range"
+          min={0}
+          max={sessions.length - 1}
+          value={cursor}
+          aria-label={`${config.label} für ${exerciseName}, ${sessions.length} Trainings`}
+          aria-valuetext={valueText}
+          onChange={(event) => setActive(event.target.valueAsNumber)}
+          onFocus={() => setActive(cursor)}
+          onBlur={() => setActive(null)}
+          onKeyDown={(event) => { if (event.key === "Escape") setActive(null); }}
+        />
         {geometry && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
             <defs>
@@ -184,7 +191,7 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
           </svg>
         )}
         {activePoint && (
-          <div className={`progress-tooltip is-${tooltipSide}`} style={{ left: activePoint.x, top: activePoint.y }} role="presentation">
+          <div className={`progress-tooltip is-${tooltipSide}`} style={{ left: activePoint.x, top: activePoint.y }} aria-hidden="true">
             <strong>{kg(activePoint.value)}</strong>
             <span>{config.label}</span>
             <small>{date(activePoint.session.date, { weekday: "short", year: "numeric" })} · {activePoint.session.routineName}</small>
@@ -193,9 +200,6 @@ export default function ExerciseProgressChart({ sessions, exerciseName }) {
           </div>
         )}
       </div>
-      <p className="sr-only" id={`${gradientId}-live`} aria-live="polite">
-        {activePoint ? `${date(activePoint.session.date, { year: "numeric" })}: ${kg(activePoint.value)}` : ""}
-      </p>
       {sessions.length === 1 && <p className="chart-note">Der Verlauf erscheint ab dem zweiten Training.</p>}
       <p className="chart-note">{config.description}. Aufwärmsätze und Fehlversuche sind ausgeschlossen.</p>
 

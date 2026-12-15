@@ -129,6 +129,11 @@ export function monthGrid(month) {
   });
 }
 
+function weightedWorkSets(workout, exerciseId) {
+  return (workout.sets || []).filter((set) =>
+    set.exercise_id === exerciseId && isWorkSet(set) && set.weight > 0);
+}
+
 /**
  * Berechnet pro Training das beste geschätzte Maximalgewicht, das höchste
  * Arbeitsgewicht und das Gesamtvolumen der Übung. Einheiten ohne gewerteten
@@ -141,7 +146,7 @@ export function monthGrid(month) {
 export function exerciseSessions(workouts, exerciseId) {
   const sessions = [];
   for (const workout of chronological(workouts)) {
-    const sets = (workout.sets || []).filter((set) => set.exercise_id === exerciseId && isWorkSet(set) && set.weight > 0);
+    const sets = weightedWorkSets(workout, exerciseId);
     if (!sets.length) continue;
     const best = bestSet(sets);
     sessions.push({
@@ -159,6 +164,23 @@ export function exerciseSessions(workouts, exerciseId) {
   return sessions;
 }
 
+function exerciseRecords(workouts, exerciseId) {
+  let oneRm = null, heaviest = null, bestVolume = null;
+  for (const workout of chronological(workouts)) {
+    const sets = weightedWorkSets(workout, exerciseId);
+    for (const set of sets) {
+      const entry = { weight: set.weight, reps: set.completed_reps, date: workout.completed_at, workoutId: workout.id };
+      const estimate = estimateOneRepMax(set.weight, set.completed_reps);
+      const volume = set.weight * set.completed_reps;
+      // Strikt größer: Bei Gleichstand bleibt der zuerst erreichte Rekord stehen – wie bei der PR-Erkennung im Server.
+      if (!oneRm || estimate > oneRm.value) oneRm = { ...entry, value: estimate };
+      if (!heaviest || set.weight > heaviest.value) heaviest = { ...entry, value: set.weight };
+      if (!bestVolume || volume > bestVolume.value) bestVolume = { ...entry, value: volume };
+    }
+  }
+  return { estimated1RM: oneRm, maxWeight: heaviest, bestSetVolume: bestVolume };
+}
+
 /**
  * Ermittelt die Rekorde einer Übung und den Trend des Arbeitsgewichts. Als
  * Vergleich dient die letzte Einheit vor dem Zeitfenster, ersatzweise die
@@ -172,31 +194,16 @@ export function exerciseSessions(workouts, exerciseId) {
 export function exerciseKpis(workouts, exerciseId, { now = Date.now(), windowDays = 28 } = {}) {
   const sessions = exerciseSessions(workouts, exerciseId);
   if (!sessions.length) return null;
-  let oneRm = null, heaviest = null, bestVolume = null;
-  for (const workout of chronological(workouts)) {
-    for (const set of workout.sets || []) {
-      if (set.exercise_id !== exerciseId || !isWorkSet(set) || set.weight <= 0) continue;
-      const entry = { weight: set.weight, reps: set.completed_reps, date: workout.completed_at, workoutId: workout.id };
-      const estimate = estimateOneRepMax(set.weight, set.completed_reps);
-      const volume = set.weight * set.completed_reps;
-      // Strikt größer: Bei Gleichstand bleibt der zuerst erreichte Rekord stehen – wie bei der PR-Erkennung im Server.
-      if (!oneRm || estimate > oneRm.value) oneRm = { ...entry, value: estimate };
-      if (!heaviest || set.weight > heaviest.value) heaviest = { ...entry, value: set.weight };
-      if (!bestVolume || volume > bestVolume.value) bestVolume = { ...entry, value: volume };
-    }
-  }
   const current = sessions.at(-1);
   const windowStart = now - windowDays * DAY_MS;
-  const before = sessions.filter((session) => Date.parse(session.date) < windowStart).at(-1);
+  const before = sessions.findLast((session) => Date.parse(session.date) < windowStart);
   const baseline = before || sessions.find((session) => Date.parse(session.date) >= windowStart);
   const trendPercent = baseline && baseline !== current && baseline.workingWeight > 0
     ? ((current.workingWeight - baseline.workingWeight) / baseline.workingWeight) * 100
     : null;
   return {
     sessions,
-    estimated1RM: oneRm,
-    maxWeight: heaviest,
-    bestSetVolume: bestVolume,
+    ...exerciseRecords(workouts, exerciseId),
     progress: {
       workingWeight: current.workingWeight,
       date: current.date,

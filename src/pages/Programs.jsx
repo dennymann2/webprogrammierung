@@ -74,7 +74,7 @@ export default function Programs({ data, refresh, notify, startWorkout, activeWo
                     <div className={`routine-block ${open ? "is-open" : ""}`} key={routine.id}>
                       <div className="routine-row">
                         <button type="button" className="routine-summary" onClick={() => setExpanded(open ? null : routine.id)} aria-expanded={open} aria-controls={`routine-${routine.id}`}>
-                          <span className="day-letter">{String.fromCharCode(65 + index)}</span>
+                          <span className="day-letter">{String.fromCodePoint(65 + index)}</span>
                           <span className="grow">
                             <strong>{routine.name}</strong>
                             <span>{routine.exercises.length} Übungen · {sets} Sätze</span>

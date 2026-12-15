@@ -56,11 +56,12 @@ export default function App() {
   }, [toast]);
   const startWorkout = useCallback((routine) => {
     dispatch({ type: "START_WORKOUT", payload: { routineId: routine.id } });
-    navigate("/workout");
+    void navigate("/workout");
   }, [dispatch, navigate]);
   const shared = { data: { programs, exercises, workouts: history }, refresh, notify, startWorkout, activeWorkout: activeSession };
   // Die Komponentenübersicht hat eine eigene Ansicht ohne App-Navigation.
   if (location.pathname === "/system") return <React.Suspense fallback={null}><DesignSystemPage /></React.Suspense>;
+  const needsData = !programs.length && !activeSession;
   const retry = () => refresh().catch(() => {});
   return (
     <div className={`li-shell ${liveVisible ? "li-shell--live" : ""}`}>
@@ -82,14 +83,16 @@ export default function App() {
 
       <main id="main-content" className="li-shell__main" tabIndex={-1}>
         {storageError && <div className="li-root"><LiAlert variant="danger" label="Speicher">{typeof storageError === "string" ? storageError : "Browserspeicher nicht verfügbar. Lass diesen Tab bis zum Trainingsende offen."}</LiAlert></div>}
-        {loading && programs.length === 0 && !activeSession ? (
-          <p className="li-root li-label" role="status">Daten werden geladen</p>
-        ) : error && !programs.length && !activeSession ? (
+        {needsData && loading && (
+          <output className="li-root li-label">Daten werden geladen</output>
+        )}
+        {needsData && !loading && error && (
           <div className="li-root li-shell__state">
             <LiAlert variant="danger" label="Fehler">Server nicht erreichbar. Starte <code>npm run dev</code> und lade die Seite neu.</LiAlert>
             <LiButton icon={RefreshCw} onClick={retry}>Erneut verbinden</LiButton>
           </div>
-        ) : <>
+        )}
+        {(!needsData || (!loading && !error)) && <>
           {error && <div className="li-root li-shell__state"><LiAlert variant="danger" label="Verbindung">Änderungen werden lokal gehalten, bis der Server wieder erreichbar ist.</LiAlert><LiButton variant="ghost" icon={RefreshCw} onClick={retry}>Erneut verbinden</LiButton></div>}
           <Routes>
             <Route path="/" element={<HomeDashboard />} />
@@ -121,7 +124,7 @@ export default function App() {
       </nav>
       {toast && (
         <div className="li-root li-shell__toast">
-          <div className="li-toast" role="status"><LiIcon icon={Check} />{toast}<button type="button" aria-label="Hinweis schließen" onClick={() => setToast("")}><LiIcon icon={X} size={16} /></button></div>
+          <div className="li-toast"><LiIcon icon={Check} /><output>{toast}</output><button type="button" aria-label="Hinweis schließen" onClick={() => setToast("")}><LiIcon icon={X} size={16} /></button></div>
         </div>
       )}
     </div>

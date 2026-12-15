@@ -193,7 +193,7 @@ export function validateRoutineExercise(input, existing = null) {
     return {
       errors: { body: "Die Übungseinstellungen müssen ein JSON-Objekt sein." },
     };
-  const source = { ...ROUTINE_DEFAULTS, ...(existing || {}), ...input };
+  const source = { ...ROUTINE_DEFAULTS, ...existing, ...input };
   const data = {};
   for (const key of Object.keys(ROUTINE_DEFAULTS)) data[key] = source[key];
   if ("exercise_id" in source) {
@@ -303,7 +303,7 @@ export function validateWorkout(input) {
   if (!positiveId(input.routine_id))
     errors.routine_id = "Bitte eine gültige Routine auswählen.";
   const started =
-    typeof input.started_at === "string" ? Date.parse(input.started_at) : NaN;
+    typeof input.started_at === "string" ? Date.parse(input.started_at) : Number.NaN;
   if (
     !Number.isFinite(started) ||
     started > Date.now() + 60000 ||

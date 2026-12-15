@@ -13,7 +13,7 @@ import {
 
 const NOW = Date.parse("2026-10-26T12:00:00Z");
 const set = (exercise_id, weight, completed_reps, extra = {}) => ({
-  exercise_id, exercise_name: exercise_id === 1 ? "Squat" : exercise_id === 2 ? "Bench Press" : "Pull-ups",
+  exercise_id, exercise_name: { 1: "Squat", 2: "Bench Press" }[exercise_id] ?? "Pull-ups",
   set_number: 1, set_type: "working", weight, target_reps: 5, completed_reps, is_pr: false, ...extra,
 });
 const workout = (id, completed_at, sets, total_volume = 1000) => ({

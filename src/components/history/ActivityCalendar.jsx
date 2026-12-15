@@ -15,6 +15,7 @@ const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 export default function ActivityCalendar({ month, onMonthChange, activity, selectedDay, onSelectDay, onShowAll, onToday }) {
   const today = dayKey(new Date());
   const cells = monthGrid(month);
+  const firstDay = cells.findIndex(Boolean);
   const label = month.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
   const monthDays = cells.filter(Boolean).map((day) => activity.get(dayKey(day))).filter(Boolean);
   const monthCount = monthDays.reduce((sum, day) => sum + day.count, 0);
@@ -42,18 +43,26 @@ export default function ActivityCalendar({ month, onMonthChange, activity, selec
       <div className="activity-weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
       <div className="activity-grid">
         {cells.map((day, index) => {
-          if (!day) return <span key={`blank-${index}`} className="activity-blank" />;
+          if (!day) {
+            const blankDate = new Date(month.getFullYear(), month.getMonth(), index - firstDay + 1);
+            return <span key={dayKey(blankDate)} className="activity-blank" />;
+          }
           const key = dayKey(day);
           const entry = activity.get(key);
           const isSelected = selectedDay === key;
+          const classes = ["activity-day"];
+          if (entry) classes.push("is-trained", "level-" + entry.level);
+          if (isSelected) classes.push("is-selected");
+          if (key === today) classes.push("is-today");
+          const noun = entry?.count === 1 ? "Training" : "Trainings";
           const description = entry
-            ? `${entry.count} ${entry.count === 1 ? "Training" : "Trainings"}, ${number(entry.volume, 0)} kg`
+            ? `${entry.count} ${noun}, ${number(entry.volume, 0)} kg`
             : "kein Training";
           return (
             <button
               key={key}
               type="button"
-              className={`activity-day ${entry ? `is-trained level-${entry.level}` : ""} ${isSelected ? "is-selected" : ""} ${key === today ? "is-today" : ""}`}
+              className={classes.join(" ")}
               onClick={() => onSelectDay(isSelected ? null : key)}
               aria-pressed={isSelected}
               aria-current={key === today ? "date" : undefined}

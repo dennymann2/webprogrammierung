@@ -70,39 +70,7 @@ export function evaluateProgression(config, loggedSets) {
   const minimumReached = sets.every(
     (set) => set.completed_reps >= config.target_reps_min,
   );
-  if (!minimumReached) {
-    const failureStreak = config.failure_streak + 1;
-    if (failureStreak >= config.deload_threshold) {
-      // Auf 2,5 kg runden (kleinster Scheibensprung). Bei leichten Gewichten
-      // (7,5-kg-Kurzhantel − 10 % → wieder 7,5) bliebe sonst alles gleich: dann
-      // mindestens einen Schritt zurück. Langhanteln nie unter das Stangengewicht.
-      const step = Math.min(2.5, config.weight_increment);
-      const floor = config.equipment === "barbell" ? Number(config.bar_weight) || 0 : 0;
-      let target =
-        Math.round((oldWeight * (1 - config.deload_percent / 100)) / 2.5) * 2.5;
-      const rounded = target < oldWeight;
-      if (!rounded) target = oldWeight - step;
-      const newWeight = Math.max(floor, Math.round(target * 4) / 4);
-      if (newWeight >= oldWeight)
-        return maintain(
-          "Deload nicht möglich: Das Mindestgewicht ist bereits erreicht.",
-          0,
-        );
-      return {
-        oldWeight,
-        newWeight,
-        failureStreak: 0,
-        action: "deload",
-        reason: rounded && newWeight === target
-          ? `-${config.deload_percent} % Auto-Deload nach ${failureStreak} Fehlversuchen`
-          : `Auto-Deload nach ${failureStreak} Fehlversuchen: −${formatStep(oldWeight - newWeight)} kg`,
-      };
-    }
-    return maintain(
-      `Wiederholungsziel verfehlt (${failureStreak}/${config.deload_threshold} bis zum Deload).`,
-      failureStreak,
-    );
-  }
+  if (!minimumReached) return missedTarget(config, oldWeight, maintain);
   // Wer das Ziel nur mit weniger Gewicht geschafft hat, hat die Vorgabe noch
   // nicht bestätigt. Kein Fehlversuch – aber auch keine Steigerung.
   if (sets.some((set) => set.weight < oldWeight - 1e-9))
@@ -137,10 +105,48 @@ export function evaluateProgression(config, loggedSets) {
     newWeight,
     failureStreak: 0,
     action: "increase",
-    reason: amrapBonus
-      ? `AMRAP-Bonus: mindestens ${config.target_reps_min + 3} Wiederholungen im letzten Satz.`
-      : config.progression_type === "double"
-        ? `Alle Sätze mit ${config.target_reps_max}+ Wiederholungen. Nächstes Mal bei ${config.target_reps_min} starten.`
-        : `Alle ${config.target_sets} × ${config.target_reps_min} Sätze geschafft.`,
+    reason: increaseReason(config, amrapBonus),
   };
+}
+
+function missedTarget(config, oldWeight, maintain) {
+  const failureStreak = config.failure_streak + 1;
+  if (failureStreak >= config.deload_threshold) {
+    // Auf 2,5 kg runden (kleinster Scheibensprung). Bei leichten Gewichten
+    // (7,5-kg-Kurzhantel − 10 % → wieder 7,5) bliebe sonst alles gleich: dann
+    // mindestens einen Schritt zurück. Langhanteln nie unter das Stangengewicht.
+    const step = Math.min(2.5, config.weight_increment);
+    const floor = config.equipment === "barbell" ? Number(config.bar_weight) || 0 : 0;
+    let target =
+      Math.round((oldWeight * (1 - config.deload_percent / 100)) / 2.5) * 2.5;
+    const rounded = target < oldWeight;
+    if (!rounded) target = oldWeight - step;
+    const newWeight = Math.max(floor, Math.round(target * 4) / 4);
+    if (newWeight >= oldWeight)
+      return maintain(
+        "Deload nicht möglich: Das Mindestgewicht ist bereits erreicht.",
+        0,
+      );
+    return {
+      oldWeight,
+      newWeight,
+      failureStreak: 0,
+      action: "deload",
+      reason: rounded && newWeight === target
+        ? `-${config.deload_percent} % Auto-Deload nach ${failureStreak} Fehlversuchen`
+        : `Auto-Deload nach ${failureStreak} Fehlversuchen: −${formatStep(oldWeight - newWeight)} kg`,
+    };
+  }
+  return maintain(
+    `Wiederholungsziel verfehlt (${failureStreak}/${config.deload_threshold} bis zum Deload).`,
+    failureStreak,
+  );
+}
+
+function increaseReason(config, amrapBonus) {
+  if (amrapBonus)
+    return `AMRAP-Bonus: mindestens ${config.target_reps_min + 3} Wiederholungen im letzten Satz.`;
+  if (config.progression_type === "double")
+    return `Alle Sätze mit ${config.target_reps_max}+ Wiederholungen. Nächstes Mal bei ${config.target_reps_min} starten.`;
+  return `Alle ${config.target_sets} × ${config.target_reps_min} Sätze geschafft.`;
 }

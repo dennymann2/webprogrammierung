@@ -57,13 +57,14 @@ export default function AnalyticsPage() {
         </Empty>
       ) : (
         <>
-          <div className="exercise-pills" role="group" aria-label="Übung auswählen">
+          <fieldset className="exercise-pills">
+            <legend className="sr-only">Übung auswählen</legend>
             {trained.map((exercise) => (
               <button key={exercise.id} type="button" className={exercise.id === selected.id ? "active" : ""} aria-pressed={exercise.id === selected.id} onClick={() => choose(exercise.id)}>
                 {exercise.name}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           <div className="kpi-bento">
             <KpiCard
@@ -116,7 +117,9 @@ function KpiCard({ icon: Icon, label, value, detail, foot, hero = false }) {
 
 function ProgressCard({ progress, plannedWeight }) {
   const { trendPercent } = progress;
-  const direction = trendPercent == null || Math.abs(trendPercent) < 0.05 ? "flat" : trendPercent > 0 ? "up" : "down";
+  const sign = { 1: "+", 0: "±", "-1": "−" }[Math.sign(trendPercent)];
+  const movement = trendPercent > 0 ? "up" : "down";
+  const direction = trendPercent == null || Math.abs(trendPercent) < 0.05 ? "flat" : movement;
   const TrendIcon = { up: TrendingUp, down: TrendingDown, flat: Minus }[direction];
   return (
     <article className="kpi-card">
@@ -126,7 +129,7 @@ function ProgressCard({ progress, plannedWeight }) {
         <TrendIcon size={14} aria-hidden="true" />
         {trendPercent == null
           ? "Noch kein Vergleich möglich"
-          : `${trendPercent > 0 ? "+" : trendPercent < 0 ? "−" : "±"}${number(Math.abs(trendPercent), 1)} % in ${TREND_WEEKS} Wochen`}
+          : `${sign}${number(Math.abs(trendPercent), 1)} % in ${TREND_WEEKS} Wochen`}
       </span>
       <span className="kpi-foot">
         {progress.baselineWeight != null ? `vorher ${number(progress.baselineWeight)} kg am ${date(progress.baselineDate)}` : "Aktuelles Arbeitsgewicht"}
@@ -149,11 +152,12 @@ function RecentSessions({ exercise, sessions }) {
       <ul>
         {recent.map((session) => (
           <li key={session.workoutId}>
-            <Link to={`/history?workout=${session.workoutId}`} aria-label={`${date(session.date, { year: "numeric" })}: ${session.bestSet.reps} × ${number(session.bestSet.weight)} kg, im Verlauf öffnen`}>
+            <Link to={`/history?workout=${session.workoutId}`}>
               <span className="recent-date">{date(session.date)}</span>
               <span className="recent-set">{session.bestSet.reps} × {number(session.bestSet.weight)} kg</span>
               {session.hasPR ? <span className="gold-badge"><Trophy size={11} aria-hidden="true" /> PR</span> : <span />}
               <span className="recent-1rm">{number(session.estimated1RM)} kg <small>1RM</small></span>
+              <span className="sr-only">Im Verlauf öffnen</span>
               <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </li>

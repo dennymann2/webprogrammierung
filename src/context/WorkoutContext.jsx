@@ -17,6 +17,14 @@ const sessionMutationActions = new Set([
 ]);
 const storageMessage = "Dein Browser kann das laufende Training gerade nicht sichern. Lass diesen Tab bis zum Speichern geöffnet.";
 
+// Dieselbe ID muss auch bei einem erneuten Speicherversuch erhalten bleiben.
+// getRandomValues ist auch ohne randomUUID in älteren Browsern verfügbar.
+function createRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function readStorage() {
   if (typeof window === "undefined") return { state: initialState, storageError: null };
   try {
@@ -80,7 +88,7 @@ export function WorkoutProvider({ children }) {
     // Reducer rein (keine Date.now()-Aufrufe) und liefert in Tests reproduzierbare Ergebnisse.
     const timed = { ...action, now: action.now ?? Date.now() };
     if (timed.type === "START_WORKOUT" && !timed.requestId)
-      timed.requestId = globalThis.crypto?.randomUUID?.() ?? `session-${timed.now}-${Math.random().toString(36).slice(2)}`;
+      timed.requestId = createRequestId();
     const previous = stateRef.current;
     // Der Reducer läuft hier einmal synchron vor, damit der neue Zustand sofort
     // bekannt ist. React ruft ihn über reducerDispatch erneut mit derselben

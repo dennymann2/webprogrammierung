@@ -27,6 +27,8 @@ export default function KnowledgePage() {
   const results = items?.filter(item => (!topic || item.topic === topic) &&
     [item.question, item.explanation, item.source, knowledgeTopicNames[item.topic], sourceTypeNames[item.source_type]]
       .some(value => value?.toLowerCase().includes(query.trim().toLowerCase())));
+  const count = results?.length;
+  const summary = count === 1 ? "1 Beitrag" : count + " Beiträge";
   return <section className="li-root library">
     <header>
       <h1 className="li-title-l">Trainingswissen</h1>
@@ -37,7 +39,7 @@ export default function KnowledgePage() {
         <button key={id} aria-pressed={topic === id} onClick={() => setTopic(id)}>{name}</button>)}
     </div>
     {error ? <p role="alert">Beiträge konnten nicht geladen werden. <button className="li-button" onClick={() => setError(false)}>Erneut laden</button></p> :
-      <p role="status" className="li-label">{results ? results.length === 1 ? "1 Beitrag" : results.length + " Beiträge" : "Wird geladen …"}</p>}
+      <output className="li-label">{results ? summary : "Wird geladen …"}</output>}
     {results?.map(item => <details key={item.id}>
       <summary><span>{knowledgeTopicNames[item.topic]}</span>{item.question}<Plus size={20} /></summary>
       <p>{item.explanation}</p>

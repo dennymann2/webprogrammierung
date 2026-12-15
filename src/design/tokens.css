@@ -62,10 +62,8 @@
   --li-ease-out: cubic-bezier(0.2, 0, 0, 1);
   --li-ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
   --li-ease-linear: linear;
-}
 
-/* 2. Rollen der Grundwerte */
-:root {
+  /* 2. Rollen der Grundwerte */
   color-scheme: dark;
 
   /* Hellere Flächen und Linien heben Bereiche voneinander ab. */
@@ -177,6 +175,15 @@
   --li-layout-tabbar: 64px;
   --li-layout-columns: 12;
   --li-layout-columns-mobile: 4;
+
+  /* 3. Komponenten */
+  --li-button-padding-x: var(--li-space-5);
+  --li-segment-gap: 2px;
+  --li-segment-height: 8px;
+  --li-dial-stroke: 6px;
+  --li-tag-height: 22px;
+  --li-touch-min: 44px;
+  --li-wordmark-mark-size: 6px;
 }
 
 /* Im Training vergrößert „glance“ die Bedienelemente. In Verlauf und
@@ -195,17 +202,6 @@
   --li-row-height: 56px;
   --li-panel-padding: var(--li-space-6);
   --li-set-cell-size: 52px;
-}
-
-/* 3. Komponenten */
-:root {
-  --li-button-padding-x: var(--li-space-5);
-  --li-segment-gap: 2px;
-  --li-segment-height: 8px;
-  --li-dial-stroke: 6px;
-  --li-tag-height: 22px;
-  --li-touch-min: 44px;
-  --li-wordmark-mark-size: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

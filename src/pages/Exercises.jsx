@@ -12,6 +12,11 @@ import {
   PageTitle,
 } from "../components";
 
+function weightLabel(exercise) {
+  if (exercise.equipment === "barbell") return `${exercise.bar_weight} kg Stange`;
+  return exercise.equipment === "bodyweight" ? "Bodyweight" : "kg";
+}
+
 /**
  * Filtert den lokalen Übungskatalog und ermöglicht das Anlegen eigener
  * Übungen.
@@ -95,11 +100,7 @@ export default function Exercises({ data, refresh, notify, onOpenWger }) {
               )}
             </div>
             <span className="subtle-tag">
-              {ex.equipment === "barbell"
-                ? `${ex.bar_weight} kg Stange`
-                : ex.equipment === "bodyweight"
-                  ? "Bodyweight"
-                  : "kg"}
+              {weightLabel(ex)}
             </span>
           </article>
         ))}
@@ -173,7 +174,6 @@ function ExerciseForm({ catalog, refresh, notify, close }) {
     <form onSubmit={submit} className="form-stack" noValidate>
       <Field label="Übungsname" error={visibleNameError} hint="3–60 Zeichen">
         <input
-          autoFocus
           maxLength="80"
           placeholder="z. B. Seated Cable Row"
           value={form.name}

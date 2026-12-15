@@ -15,7 +15,8 @@ const ADJUST_SEC = 15;
 export default function RestTimerBanner({ timer, onAdjust, onSkip, disabled = false }) {
   const finished = !timer.isRunning && timer.totalSec > 0;
   if (!timer.isRunning && !finished) return null;
-  const label = finished ? "Pause vorbei" : timer.mode === "fail" ? "Pause nach Fehlversuch" : "Pause";
+  const pause = timer.mode === "fail" ? "Pause nach Fehlversuch" : "Pause";
+  const label = finished ? "Pause vorbei" : pause;
 
   return (
     <aside className="li-root li-resttimer" aria-label="Pausentimer">

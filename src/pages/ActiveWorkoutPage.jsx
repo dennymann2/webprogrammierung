@@ -38,7 +38,7 @@ function setTitle(exercise, setIndex) {
   if (set.setType === "warmup") return "Aufwärmsatz";
   const working = exercise.sets.filter(isWorking);
   const position = exercise.sets.slice(0, setIndex + 1).filter(isWorking).length;
-  const kind = set.setType === "amrap" ? "AMRAP · " : set.setType === "dropset" ? "Drop · " : "";
+  const kind = { amrap: "AMRAP · ", dropset: "Drop · " }[set.setType] ?? "";
   return `${kind}Satz ${position} von ${working.length}`;
 }
 
@@ -92,7 +92,7 @@ export default function ActiveWorkoutPage() {
   const send = (type, payload = {}) => dispatch({ type, payload });
   const dismissSummary = () => {
     send("DISMISS_WORKOUT_SUMMARY");
-    navigate("/");
+    void navigate("/");
   };
   const closeDialog = () => { if (!busy) { setDialog(null); setError(null); } };
   const finish = async () => {
@@ -101,8 +101,8 @@ export default function ActiveWorkoutPage() {
     try {
       await completeWorkout();
       setDialog(null);
-    } catch (problem) {
-      setError(problem);
+    } catch (error) {
+      setError(error);
     } finally {
       setSaving(false);
     }
@@ -133,7 +133,12 @@ export default function ActiveWorkoutPage() {
   const ready = workingSets.length > 0 && workingSets.every(isRecorded) && activeSession.exercises.every((exercise) => exercise.sets.filter((set) => isWorking(set) && isRecorded(set)).length >= exercise.target_sets);
   const volume = workingSets.filter(isRecorded).reduce((total, set) => total + Number(set.weight) * Number(set.completedReps), 0);
   const active = findActiveSet(activeSession.exercises);
-  const segments = workingSets.map((set) => set.id === active?.set.id ? "active" : !isRecorded(set) ? "off" : set.completedReps >= set.targetReps ? "hit" : "miss");
+  function segmentState(set) {
+    if (set.id === active?.set.id) return "active";
+    if (!isRecorded(set)) return "off";
+    return set.completedReps >= set.targetReps ? "hit" : "miss";
+  }
+  const segments = workingSets.map((set) => ({ id: set.id, state: segmentState(set) }));
   const selectedExercise = dialog?.exerciseIndex != null ? activeSession.exercises[dialog.exerciseIndex] : null;
   const selectedSet = dialog?.type === "set" ? selectedExercise?.sets[dialog.setIndex] : null;
   const capacityFor = (exercise) => Math.min(MAX_SETS_PER_EXERCISE - exercise.sets.length, MAX_SETS_PER_WORKOUT - allSets.length);
@@ -149,7 +154,7 @@ export default function ActiveWorkoutPage() {
         </div>
       </header>
       <div className="li-training__progress">
-        <LiSegments states={segments} label={`${completed} von ${workingSets.length} Arbeitssätzen erfasst`} />
+        <LiSegments segments={segments} label={`${completed} von ${workingSets.length} Arbeitssätzen erfasst`} />
         <span className="li-label">Sätze {completed} / {workingSets.length}</span>
       </div>
 
@@ -250,7 +255,7 @@ export default function ActiveWorkoutPage() {
         <LiDialog title="Training verwerfen" onClose={closeDialog}>
           <p className="li-body">Alle Sätze dieses Trainings werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
           <div className="li-dialog__actions">
-            <LiButton variant="danger" icon={Trash2} onClick={() => { send("CANCEL_WORKOUT"); setDialog(null); navigate("/"); }}>Verwerfen</LiButton>
+            <LiButton variant="danger" icon={Trash2} onClick={() => { send("CANCEL_WORKOUT"); setDialog(null); void navigate("/"); }}>Verwerfen</LiButton>
             <LiButton onClick={closeDialog}>Weitertrainieren</LiButton>
           </div>
         </LiDialog>

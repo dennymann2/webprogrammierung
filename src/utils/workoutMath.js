@@ -39,7 +39,7 @@ const toQuarters = (kg) => Math.round(Number(kg) * QUARTER);
  */
 export function estimateOneRepMax(weight, reps) {
   const w = Number(weight), r = Number(reps);
-  if (!(w > 0) || !(r > 0)) return 0;
+  if (!Number.isFinite(w) || !Number.isFinite(r) || w <= 0 || r <= 0) return 0;
   return Math.round(w * (1 + r / 30));
 }
 
@@ -52,7 +52,7 @@ export function estimateOneRepMax(weight, reps) {
  */
 export function roundToStep(value, step = 2.5) {
   const n = Number(value);
-  if (!Number.isFinite(n) || !(step > 0)) return 0;
+  if (!Number.isFinite(n) || !Number.isFinite(Number(step)) || step <= 0) return 0;
   return Math.floor(n / step + 0.5 + 1e-9) * step;
 }
 
@@ -81,8 +81,9 @@ export function calculatePlates(targetWeight, barWeight = 20, plateSizes = PLATE
   const plates = [];
   for (const size of [...plateSizes].sort((a, b) => b - a)) {
     const unit = toQuarters(size);
-    // `while` statt `if`: Dieselbe Scheibe darf mehrfach aufgelegt werden (z. B. 2 × 25 kg).
-    while (unit > 0 && remaining >= unit) {
+    if (!Number.isFinite(unit) || unit <= 0) continue;
+    // Dieselbe Scheibe darf mehrfach aufgelegt werden (z. B. 2 × 25 kg).
+    while (remaining >= unit) {
       plates.push(size);
       remaining -= unit;
     }

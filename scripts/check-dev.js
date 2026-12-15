@@ -11,20 +11,21 @@ const deadline = Date.now() + 45000;
 
 // Vite und Express starten unabhängig voneinander. Kurzzeitige Verbindungsfehler
 // sind während des Starts möglich. Fehler in der Antwort bleiben sichtbar.
-let bootstrap;
-while (!bootstrap) {
+async function fetchBootstrap() {
   try {
     const response = await fetch(base + "/api/bootstrap", {
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) throw new Error("API-Status " + response.status);
-    bootstrap = response;
+    return response;
   } catch (error) {
     if (Date.now() >= deadline) throw error;
     await wait(500);
+    return fetchBootstrap();
   }
 }
 
+const bootstrap = await fetchBootstrap();
 const data = await bootstrap.json();
 assert.ok(data.programs.some(program => program.is_active), "Kein aktives Programm");
 assert.ok(data.exercises.length > 0, "Leerer Übungskatalog");
@@ -37,7 +38,7 @@ assert.match(await page.text(), /<title>Gainmaster<\/title>/);
 // das übersetzte Einstiegsmodul und dessen React-Abhängigkeit abrufen.
 const entry = await fetch(base + "/src/main.jsx", { signal: AbortSignal.timeout(20000) });
 assert.equal(entry.status, 200);
-const reactPath = (await entry.text()).match(/["'](\/[^"']*\/react-dom_client\.js[^"']*)["']/);
+const reactPath = /["'](\/[^"']*\/react-dom_client\.js[^"']*)["']/.exec(await entry.text());
 assert.ok(reactPath, "React-Einstiegspunkt fehlt");
 const react = await fetch(base + reactPath[1], { signal: AbortSignal.timeout(20000) });
 assert.equal(react.status, 200);

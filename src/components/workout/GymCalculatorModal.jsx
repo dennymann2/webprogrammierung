@@ -34,8 +34,9 @@ export function BarbellGraphic({ plates, barWeight }) {
     });
   };
   const sides = [...placed(leftCollar - PLATE_GAP, -1), ...placed(rightCollar + COLLAR + PLATE_GAP, 1)];
+  const perSide = plates.map((plate) => formatKg(plate) + " kg").join(", ");
   const description = plates.length
-    ? `Langhantel ${formatKg(barWeight)} kg mit ${plates.map((plate) => `${formatKg(plate)} kg`).join(", ")} pro Seite`
+    ? `Langhantel ${formatKg(barWeight)} kg mit ${perSide} pro Seite`
     : `Leere Langhantel, ${formatKg(barWeight)} kg`;
 
   return (
@@ -76,7 +77,7 @@ const shortPlates = (weight, bar) => {
   if (bar <= 0) return null;
   const { groups, valid } = calculatePlates(weight, bar);
   if (!valid) return null;
-  return groups.length ? groups.map(({ weight: plate, count }) => `${count > 1 ? `${count}×` : ""}${formatKg(plate)}`).join(" + ") : null;
+  return groups.length ? groups.map(({ weight: plate, count }) => `${count > 1 ? count + "×" : ""}${formatKg(plate)}`).join(" + ") : null;
 };
 
 /**
@@ -156,8 +157,8 @@ export default function GymCalculatorModal({
           <p className="li-body-s">{barbell ? "Leere Stange × 10, dann " : ""}50 % × 5, 70 % × 3 und 85 % × 1 des Arbeitsgewichts, auf 2,5 kg gerundet.</p>
           {warmups.length ? (
             <ol className="li-rows">
-              {warmups.map((set, index) => (
-                <li key={index} className="li-row">
+              {warmups.map((set) => (
+                <li key={set.label} className="li-row">
                   <span>
                     <span className="li-numeric-s">{formatKg(set.weight)} kg × {set.targetReps}</span>
                     <span className="li-body-s li-summary__reason">{set.label}{shortPlates(set.weight, barWeight) && ` · pro Seite ${shortPlates(set.weight, barWeight)}`}</span>

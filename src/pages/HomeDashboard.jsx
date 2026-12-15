@@ -104,16 +104,17 @@ export default function HomeDashboard() {
   };
   const startWorkout = () => {
     if (!activeSession && routine) dispatch({ type: "START_WORKOUT", payload: { routineId: routine.id } });
-    navigate("/workout");
+    void navigate("/workout");
   };
 
+  const placeholder = loading ? "Wird geladen" : "Kein Programm aktiv";
   return (
     <div className="li-root li-home" data-density="dense">
       <section className="stage">
         <Model />
         <div className="stage-copy">
           <Link to="/routines" className="kicker">{activeProgram?.name || "Programme"}</Link>
-          <h1>{routine ? title : loading ? "Wird geladen" : "Kein Programm aktiv"}</h1>
+          <h1>{routine ? title : placeholder}</h1>
           {subtitle && <p className="stage-subtitle">{subtitle}</p>}
           {routine && (
             <div className="prescription"><Dumbbell size={17} />{routine.exercises.length} Übungen <Layers size={17} />{workingSets} Arbeitssätze</div>
@@ -236,15 +237,17 @@ function OneTapDemo() {
   }, [deadline]);
   const tap = () => {
     const next = cycleSet(set);
-    const seconds = next.status === "pending" ? 0 : next.status === "success" ? 90 : 180;
+    const seconds = { pending: 0, success: 90, fail: 180 }[next.status];
     setSet(next);
     setRemaining(seconds);
     setDeadline(seconds ? Date.now() + seconds * 1000 : null);
   };
   const reset = () => { setSet(demoInitialSet); setDeadline(null); setRemaining(0); };
-  const status = set.status === "pending" ? "Ziel 5 Wdh. Tippe auf den Satz."
-    : set.status === "success" ? `Geschafft. Pause ${time(remaining)}.`
-    : `${set.completedReps} von 5 Wdh. Pause nach Fehlversuch ${time(remaining)}.`;
+  const status = {
+    pending: "Ziel 5 Wdh. Tippe auf den Satz.",
+    success: `Geschafft. Pause ${time(remaining)}.`,
+    fail: `${set.completedReps} von 5 Wdh. Pause nach Fehlversuch ${time(remaining)}.`,
+  }[set.status];
   return (
     <div className="li-home__step">
       <h3 className="li-label">Satz loggen</h3>

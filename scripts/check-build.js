@@ -32,12 +32,15 @@ try {
   for (const path of actual) {
     if (!expected.has(path)) errors.push("Zusätzlich: " + path);
   }
-  for (const path of expected) {
-    if (!actual.has(path)) errors.push("Fehlt: " + path);
-    else if (!(await readFile(join(clean, path))).equals(await readFile(join(dist, path)))) {
-      errors.push("Inhalt weicht ab: " + path);
-    }
-  }
+  const comparisons = await Promise.all(Array.from(expected, async (path) => {
+    if (!actual.has(path)) return "Fehlt: " + path;
+    const [reference, current] = await Promise.all([
+      readFile(join(clean, path)),
+      readFile(join(dist, path)),
+    ]);
+    return reference.equals(current) ? null : "Inhalt weicht ab: " + path;
+  }));
+  errors.push(...comparisons.filter(Boolean));
   if (errors.length) {
     console.error(errors.join("\n"));
     process.exitCode = 1;

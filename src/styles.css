@@ -51,11 +51,8 @@ select,
 textarea {
   -webkit-tap-highlight-color: transparent;
 }
-button,
-a {
-  touch-action: manipulation;
-}
 button {
+  color: inherit;
   cursor: pointer;
 }
 button:disabled {
@@ -66,11 +63,9 @@ a {
   color: inherit;
   text-decoration: none;
 }
-button {
-  color: inherit;
-}
 button,
 a {
+  touch-action: manipulation;
   transition:
     background 0.16s ease,
     color 0.16s ease,
@@ -484,7 +479,7 @@ fieldset {
   font-size: 57px;
   font-weight: 800;
   line-height: 1;
-  color: #3f3f46;
+  color: #a1a1aa;
   border: 1px solid #3f3f46;
   min-width: 78px;
   width: 78px;
@@ -951,7 +946,7 @@ fieldset {
   display: grid;
   place-items: center;
   font-size: 16px;
-  font-family: "Manrope";
+  font-family: "Manrope", sans-serif;
   font-weight: 700;
   color: #b4b4bc;
 }
@@ -1251,7 +1246,7 @@ fieldset {
   color: #d4d4d8;
 }
 .elapsed-time strong {
-  font-family: "Manrope";
+  font-family: "Manrope", sans-serif;
   font-size: 20px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
@@ -1276,17 +1271,19 @@ fieldset {
   font-weight: 500;
 }
 .progress-track {
+  display: block;
+  width: 100%;
   height: 5px;
+  border: 0;
   border-radius: 5px;
   background: #29292e;
   overflow: hidden;
+  appearance: none;
+  accent-color: var(--accent);
 }
-.progress-track > div {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 5px;
-  transition: width 0.3s ease;
-}
+.progress-track::-webkit-progress-bar { background: #29292e; }
+.progress-track::-webkit-progress-value { background: var(--accent); }
+.progress-track::-moz-progress-bar { background: var(--accent); }
 .workout-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 230px;
@@ -1431,7 +1428,7 @@ fieldset {
 }
 .rest-timer > strong {
   display: block;
-  font-family: "Manrope";
+  font-family: "Manrope", sans-serif;
   font-size: 43px;
   letter-spacing: -1px;
   margin: 17px 0 9px;
@@ -1517,7 +1514,7 @@ fieldset {
 .summary-metrics strong {
   display: block;
   font-size: 31px;
-  font-family: "Manrope";
+  font-family: "Manrope", sans-serif;
   letter-spacing: -1px;
 }
 .summary-metrics span {
@@ -2138,6 +2135,7 @@ fieldset {
     margin: 20px 0;
   }
   .week-days {
+    min-height: 83px;
     gap: 10px;
   }
   .week-day > div {
@@ -2148,9 +2146,6 @@ fieldset {
   .week-day {
     font-size: 12px;
     gap: 10px;
-  }
-  .week-days {
-    min-height: 83px;
   }
   .week-legend {
     font-size: 11px;

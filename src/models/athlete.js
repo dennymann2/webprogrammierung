@@ -76,10 +76,19 @@ export function athlete(scene, name) {
     }
   }
 
-  return (yaw, tilt, t) => {
-    index = 0;
-    const pitch = bench ? -Math.PI/2 : incline ? -.92 : row ? 1.14 : squat ? .1+.53*t :
-      deadlift ? 1.04*t : rdl ? 1.12*t : sled ? -.69 : cable ? -.15 : 0;
+  // Neigung und Hüftposition legen die lokalen Achsen für Rumpf und Arme fest.
+  function torsoPitch(t) {
+    if (bench) return -Math.PI / 2;
+    if (incline) return -.92;
+    if (row) return 1.14;
+    if (squat) return .1 + .53 * t;
+    if (deadlift) return 1.04 * t;
+    if (rdl) return 1.12 * t;
+    if (sled) return -.69;
+    return cable ? -.15 : 0;
+  }
+
+  function hipPosition(t) {
     let hips = vec(0,.95,0);
     if (squat) hips = vec(0,.95-.45*t,-.19*t);
     if (deadlift) hips = vec(0,.95-.34*t,-.27*t);
@@ -87,7 +96,10 @@ export function athlete(scene, name) {
     if (bench || incline) hips = vec(0,.53,.12);
     if (pull) hips.y = 1.01 + t*.45;
     if (cable || sled) hips.y = .54;
-    const torso = (height,front=0,x=0) => offset(hips,x,Math.cos(pitch)*height-Math.sin(pitch)*front,Math.sin(pitch)*height+Math.cos(pitch)*front);
+    return hips;
+  }
+
+  function drawTorso(hips, pitch, torso) {
     part(sphere,shorts,hips,.176,.128,.14,pitch);
     part(sphere,skin,torso(.22),.153,.226,.113,pitch);
     part(sphere,skin,torso(.421),.218,.204,.14,pitch);
@@ -99,66 +111,106 @@ export function athlete(scene, name) {
       part(box,metal,offset(hips,0,-.335,.06),.11,.38,.11);
       if (!cable) part(box,iron,torso(.375,-.18),.31,.91,.067,pitch);
     }
-    let grip;
-    for (const s of [-1,1]) {
-      const hip = offset(hips,.091*s,0,0);
-      let ankle = vec(.174*s,.10,.015);
-      if (bench || incline || cable) ankle.z = .405;
-      if (pull) ankle = offset(hip,0,-.76,-.22);
-      if (sled) ankle = offset(hip,.07*s,.49-.23*t,.68-.31*t);
-      const knee = joint(hip,ankle,vec(s*.16,sled ? 1 : 0,1),.44,.43);
-      limb(hip,knee,.107,squat || sled || rdl || deadlift ? target : skin);
-      limb(hip,hip.clone().lerp(knee,.42),.119,shorts);
-      part(sphere,skin,knee,.074,.075,.077);
-      limb(knee,ankle,.068,skin);
-      part(sphere,shorts,offset(ankle,0,-.037,.059),.074,.065,.146,sled ? -.58 : 0);
-      const chest = bench || incline;
-      part(sphere,chest ? target : skin,torso(.445,.093,s*.094),.115,.087,.063,pitch);
-      part(sphere,row || pull || cable || deadlift ? target : skin,torso(.377,-.072,s*.124),.079,.156,.058,pitch);
-      const shoulder = torso(.501,0,.212*s);
-      part(sphere,lateral || press ? target : skin,shoulder,.095,.092,.096,pitch);
-      let hand, elbow, pole = vec(.3*s,-1,-.65);
-      if (squat) {
-        hand = torso(.565,-.132,.39*s);
-        pole = vec(.35*s,-1,-.8);
-      } else if (bench || incline) {
-        hand = offset(shoulder,.134*s,.61-.425*t,.04+.066*t);
-        pole = vec(.82*s,-.5,.66);
-      } else if (row) {
-        hand = offset(shoulder,.096*s,-.627+.42*t,-.044-.21*t);
-        pole = vec(.25*s,.4,-1);
-      } else if (press) {
-        hand = offset(shoulder,.085*s,.048+.58*t,.222-.214*t);
-        pole = vec(.52*s,-1,.14);
-      } else if (pull || cable) {
-        hand = vec(.43*s,pull ? 2.103 : 1.618-.485*t,.2);
-        pole = vec(.8*s,-1,-.47);
-      } else if (curl) {
-        elbow = offset(shoulder,.021*s,-.32,.05);
-        hand = offset(elbow,.015*s,-.335*Math.cos(.28+t*2.25),.335*Math.sin(.28+t*2.25));
-      } else if (lateral) {
-        const angle = .14+t*1.43;
-        hand = offset(shoulder,s*.63*Math.sin(angle),-.63*Math.cos(angle),.133);
-        pole = vec(0,1,-1);
-      } else if (sled) {
-        hand = offset(hip,.154*s,-.048,.164);
-      } else {
-        hand = vec(.253*s,shoulder.y-.651,.18);
-      }
-      elbow ??= joint(shoulder, hand, pole,.32,.345);
-      limb(shoulder,elbow,.069,curl ? target : skin);
-      part(sphere,skin,elbow,.053,.053,.053);
-      limb(elbow,hand,.055,skin);
-      part(sphere,skin,hand,.054,.061,.068);
-      if (lateral || incline) bar(hand,.193,.086);
-      grip = vec(0,hand.y,hand.z);
-      if (sled && s === 1) part(box,iron,offset(ankle,-ankle.x,.062,.168),.65,.065,.48,.94);
+  }
+
+  function drawLeg(s, hips, t) {
+    const hip = offset(hips,.091*s,0,0);
+    let ankle = vec(.174*s,.10,.015);
+    if (bench || incline || cable) ankle.z = .405;
+    if (pull) ankle = offset(hip,0,-.76,-.22);
+    if (sled) ankle = offset(hip,.07*s,.49-.23*t,.68-.31*t);
+    const knee = joint(hip,ankle,vec(s*.16,sled ? 1 : 0,1),.44,.43);
+    limb(hip,knee,.107,squat || sled || rdl || deadlift ? target : skin);
+    limb(hip,hip.clone().lerp(knee,.42),.119,shorts);
+    part(sphere,skin,knee,.074,.075,.077);
+    limb(knee,ankle,.068,skin);
+    part(sphere,shorts,offset(ankle,0,-.037,.059),.074,.065,.146,sled ? -.58 : 0);
+    return { ankle, hip };
+  }
+
+  // Der Richtungsvektor bestimmt die Beugeseite des Ellenbogens.
+  function armPose(s, shoulder, torso, hip, t) {
+    let hand, elbow, pole = vec(.3*s,-1,-.65);
+    if (squat) {
+      hand = torso(.565,-.132,.39*s);
+      pole = vec(.35*s,-1,-.8);
+    } else if (bench || incline) {
+      hand = offset(shoulder,.134*s,.61-.425*t,.04+.066*t);
+      pole = vec(.82*s,-.5,.66);
+    } else if (row) {
+      hand = offset(shoulder,.096*s,-.627+.42*t,-.044-.21*t);
+      pole = vec(.25*s,.4,-1);
+    } else if (press) {
+      hand = offset(shoulder,.085*s,.048+.58*t,.222-.214*t);
+      pole = vec(.52*s,-1,.14);
+    } else if (pull || cable) {
+      hand = vec(.43*s,pull ? 2.103 : 1.618-.485*t,.2);
+      pole = vec(.8*s,-1,-.47);
+    } else if (curl) {
+      elbow = offset(shoulder,.021*s,-.32,.05);
+      hand = offset(elbow,.015*s,-.335*Math.cos(.28+t*2.25),.335*Math.sin(.28+t*2.25));
+    } else if (lateral) {
+      const angle = .14+t*1.43;
+      hand = offset(shoulder,s*.63*Math.sin(angle),-.63*Math.cos(angle),.133);
+      pole = vec(0,1,-1);
+    } else if (sled) {
+      hand = offset(hip,.154*s,-.048,.164);
+    } else {
+      hand = vec(.253*s,shoulder.y-.651,.18);
     }
-    if (!lateral && !incline && !sled) bar(grip, pull || cable ? .59 : .85, pull || cable ? 0 : curl ? .127 : .222);
-    if (cable) limb(grip,offset(grip,0,2,0),.009,metal,cylinder);
-    body.position.y = bench || incline ? .27 : pull ? -.18 : sled ? .18 : 0;
+    return { hand, elbow: elbow ?? joint(shoulder, hand, pole, .32, .345) };
+  }
+
+  function drawArm(s, hip, torso, pitch, t) {
+    const chest = bench || incline;
+    part(sphere,chest ? target : skin,torso(.445,.093,s*.094),.115,.087,.063,pitch);
+    part(sphere,row || pull || cable || deadlift ? target : skin,torso(.377,-.072,s*.124),.079,.156,.058,pitch);
+    const shoulder = torso(.501,0,.212*s);
+    part(sphere,lateral || press ? target : skin,shoulder,.095,.092,.096,pitch);
+    const { hand, elbow } = armPose(s, shoulder, torso, hip, t);
+    limb(shoulder,elbow,.069,curl ? target : skin);
+    part(sphere,skin,elbow,.053,.053,.053);
+    limb(elbow,hand,.055,skin);
+    part(sphere,skin,hand,.054,.061,.068);
+    if (lateral || incline) bar(hand,.193,.086);
+    return vec(0, hand.y, hand.z);
+  }
+
+  function drawEquipment(grip) {
+    if (!lateral && !incline && !sled) {
+      const size = curl ? .127 : .222;
+      if (pull || cable) bar(grip, .59, 0);
+      else bar(grip, .85, size);
+    }
+    if (cable) limb(grip, offset(grip,0,2,0), .009, metal, cylinder);
+  }
+
+  function viewAngle() {
+    if (row || pull || cable) return 2.32;
+    if (bench || incline) return 1.12;
+    return lateral ? .28 : .81;
+  }
+
+  const angle = viewAngle();
+  return (yaw, tilt, t) => {
+    index = 0;
+    const pitch = torsoPitch(t);
+    const hips = hipPosition(t);
+    const torso = (height,front=0,x=0) => offset(hips,x,Math.cos(pitch)*height-Math.sin(pitch)*front,Math.sin(pitch)*height+Math.cos(pitch)*front);
+    drawTorso(hips, pitch, torso);
+    let grip;
+    for (const side of [-1, 1]) {
+      const { ankle, hip } = drawLeg(side, hips, t);
+      grip = drawArm(side, hip, torso, pitch, t);
+      if (sled && side === 1) part(box,iron,offset(ankle,-ankle.x,.062,.168),.65,.065,.48,.94);
+    }
+    drawEquipment(grip);
+    body.position.y = 0;
+    if (bench || incline) body.position.y = .27;
+    if (pull) body.position.y = -.18;
+    if (sled) body.position.y = .18;
     body.rotation.order = "YXZ";
-    body.rotation.set(0, (row || pull || cable ? 2.32 : bench || incline ? 1.12 : lateral ? .28 : .81) + yaw,0);
+    body.rotation.set(0, angle + yaw, 0);
     body.rotateOnWorldAxis(vec(1,0,0),tilt);
     // Die Ansicht dreht sich um den Oberkörper, damit die Figur im Bild bleibt.
     body.position.y += 1 - Math.cos(tilt);
