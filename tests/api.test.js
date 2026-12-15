@@ -232,6 +232,54 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
     );
   });
 
+  test("Einzelabruf und Statistik stimmen mit dem geladenen Verlauf überein", async () => {
+    const { workouts } = await bootstrap();
+    const [detail, overview] = await Promise.all([
+      request("/workouts/" + workouts[0].id),
+      request("/analytics"),
+    ]);
+    assert.equal(detail.status, 200);
+    assert.deepEqual(detail.data, workouts[0]);
+    assert.equal(overview.status, 200);
+    assert.deepEqual(overview.data.workouts, workouts);
+    assert.equal(overview.data.totalVolume, workouts.reduce((sum, item) => sum + item.total_volume, 0));
+    const sets = workouts.flatMap((item) => item.sets)
+      .filter((set) => set.set_type !== "warmup" && set.completed_reps > 0);
+    const ids = new Set(sets.map((set) => set.exercise_id));
+    assert.equal(overview.data.records.length, ids.size);
+    for (const record of overview.data.records) {
+      const exercise = sets.filter((set) => set.exercise_id === record.exercise_id);
+      assert.equal(record.max_weight, Math.max(...exercise.map((set) => set.weight)));
+      const estimates = exercise.map((set) => set.weight * (1 + set.completed_reps / 30));
+      assert.ok(Math.abs(record.estimated_1rm - Math.max(...estimates)) < 1e-8);
+    }
+  });
+
+  test("Ungültige Kennungen und fehlende Trainings liefern unterschiedliche HTTP-Fehler", async () => {
+    const [invalid, missing, unknown] = await Promise.all([
+      request("/workouts/abc"), request("/workouts/999999"), request("/unbekannt"),
+    ]);
+    assert.equal(invalid.status, 400);
+    assert.equal(missing.status, 404);
+    assert.ok(missing.data.errors.id);
+    assert.equal(unknown.status, 404);
+    assert.ok(unknown.data.errors.route);
+  });
+
+  test("Fehlerhaftes und zu großes JSON verändert den Übungskatalog nicht", async () => {
+    const { exercises } = await bootstrap();
+    const submit = (body) => fetch(baseUrl + "/api/exercises", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body,
+    });
+    const invalid = await submit("{");
+    const large = await submit(JSON.stringify({ name: "x".repeat(256 * 1024) }));
+    assert.equal(invalid.status, 400);
+    assert.equal(large.status, 413);
+    assert.ok((await invalid.json()).errors.body);
+    assert.ok((await large.json()).errors.body);
+    assert.deepEqual((await bootstrap()).exercises, exercises);
+  });
+
   test("exercise names reject short, long and injection input with field errors", async () => {
     for (const name of ["ab", "a".repeat(61), "<script>alert(1)</script>"]) {
       assertValidation(

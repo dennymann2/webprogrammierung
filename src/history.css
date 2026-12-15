@@ -20,9 +20,9 @@
 .activity-day.is-today { box-shadow: inset 0 0 0 1px #71717a; color: var(--text); }
 /* Die Textfarbe wechselt bei höherer Farbintensität für besseren Kontrast. */
 .activity-day.is-trained { color: #fafafa; font-weight: 700; }
-.activity-day.level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
-.activity-day.level-2 { background: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
-.activity-day.level-3 { background: color-mix(in srgb, var(--accent) 81%, var(--surface)); color: #09090b; }
+.activity-day.level-1 { background: rgb(var(--li-amber-rgb) / 30%); }
+.activity-day.level-2 { background: rgb(var(--li-amber-rgb) / 48%); }
+.activity-day.level-3 { background: rgb(var(--li-amber-rgb) / 81%); color: #09090b; }
 .activity-day.level-4 { background: var(--accent); color: #09090b; }
 .activity-day.is-trained:hover { filter: brightness(1.12); }
 .activity-day.is-selected { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); z-index: 1; }
@@ -32,9 +32,9 @@
 .activity-legend i { width: 11px; height: 11px; border-radius: 50%; }
 .activity-legend i:first-child { margin-left: 3px; }
 .activity-legend i:last-child { margin-right: 3px; }
-.activity-legend .level-1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
-.activity-legend .level-2 { background: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
-.activity-legend .level-3 { background: color-mix(in srgb, var(--accent) 81%, var(--surface)); }
+.activity-legend .level-1 { background: rgb(var(--li-amber-rgb) / 30%); }
+.activity-legend .level-2 { background: rgb(var(--li-amber-rgb) / 48%); }
+.activity-legend .level-3 { background: rgb(var(--li-amber-rgb) / 81%); }
 .activity-legend .level-4 { background: var(--accent); }
 .activity-actions { display: inline-flex; gap: 4px; }
 .activity-actions .text-link { min-height: 36px; padding: 0 8px; border: 0; background: none; color: var(--muted); }
@@ -53,7 +53,7 @@
 
 /* Einzelnes Trainingsprotokoll */
 .session-card { padding: 20px 22px 6px; scroll-margin: 96px; transition: border-color .3s ease; }
-.session-card.is-highlighted { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.session-card.is-highlighted { border-color: rgb(var(--li-amber-rgb) / 55%); }
 .session-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .session-card-head h3 { font-size: 16px; letter-spacing: -.3px; overflow-wrap: anywhere; }
 .session-card-head p { color: var(--muted); font-size: 12px; margin-top: 4px; }

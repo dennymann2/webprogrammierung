@@ -563,12 +563,17 @@ function wgerEquipment(equipmentList, name) {
  * @return {?Object} Importvorschlag oder null bei zu kurzem Namen.
  */
 export function mapWgerExercise(item) {
-  const data = item.data ?? item;
-  const translation =
-    data.translations?.find(
-      (entry) => entry.language === 2 || entry.language?.short_name === "en",
-    ) ?? data.translations?.[0];
-  const name = safeName(data.name ?? translation?.name ?? item.value);
+  const data = item?.data ?? item;
+  if (!data || typeof data !== "object") return null;
+  const translations = Array.isArray(data.translations)
+    ? data.translations.filter((entry) => typeof entry?.name === "string")
+    : [];
+  const translation = translations.find(
+    (entry) => entry.language === 2 || entry.language?.short_name === "en",
+  ) ?? translations[0];
+  const rawName = data.name ?? translation?.name ?? item.value;
+  if (typeof rawName !== "string") return null;
+  const name = safeName(rawName);
   if (name.length < 3) return null;
   const muscle_group = wgerMuscle(data, name);
   const equipmentList = [data.equipment].flat().filter(Boolean);
@@ -673,6 +678,9 @@ externalRouter.get(
         .slice(0, 24)
         .map(mapWgerExercise)
         .filter(Boolean);
+      // Eine leere Suche ist gültig. Besteht die Antwort nur aus defekten
+      // Treffern, bleibt die lokale Suche als Ersatz verfügbar.
+      if (results.length && !exercises.length) throw new Error("Invalid Wger results");
       return res.json({ exercises, source: "wger", fallback: false });
     } catch {
       return res.json({
@@ -813,7 +821,7 @@ async function generateWithOpenAI(input) {
   const quota = limit("openai:global:hour", 20, 60 * 60_000);
   if (!quota.allowed) throw new Error("Provider quota reached");
   const catalog = allowedExercises(input.equipment);
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.6-terra";
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-5-mini";
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     signal: AbortSignal.timeout(35_000),
@@ -825,7 +833,7 @@ async function generateWithOpenAI(input) {
       model,
       store: false,
       max_output_tokens: 5000,
-      ...(model === "gpt-5.6-terra" ? { reasoning: { effort: "low" } } : {}),
+      ...(model === "gpt-5-mini" ? { reasoning: { effort: "low" } } : {}),
       input: [
         {
           role: "system",
@@ -864,7 +872,11 @@ async function generateWithOpenAI(input) {
     .map((item) => item.text)
     .join("");
   if (!text || text.length > 80_000) throw new Error("Invalid generation");
-  return validateAIProgram(JSON.parse(text), input);
+  const program = validateAIProgram(JSON.parse(text), input);
+  // Ein Modellvorschlag muss auch die Vorgaben des Speicherendpunkts erfüllen.
+  const { errors } = validateProgramDraft(program);
+  if (Object.keys(errors).length) throw new Error("Unusable program");
+  return program;
 }
 
 /**
@@ -1041,7 +1053,7 @@ externalRouter.post(
         message = "Mit OpenAI erstellt und serverseitig geprüft.";
       } catch {
         message =
-          "OpenAI ist gerade nicht erreichbar. Das Programm stammt aus dem regelbasierten Generator.";
+          "OpenAI hat keinen verwendbaren Plan geliefert. Das Programm stammt aus dem regelbasierten Generator.";
       }
     }
     specification ??= generateRuleProgram(input);

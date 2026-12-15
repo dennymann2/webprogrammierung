@@ -47,10 +47,18 @@ export default function Model({exercise}) {
   useEffect(() => {
     let closed = false, model, observer;
     const canvas = ref.current;
-    Promise.all([import("../models/scene"), document.fonts.load('800 80px "Barlow Condensed"')]).then(([{mount}]) => {
+    // Bei fehlendem WebGL bleibt das Standbild sichtbar. In diesem Fall
+    // werden weder Three.js noch die Geometrien heruntergeladen.
+    const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+    if (!context) {
+      setStatus("fallback");
+      return;
+    }
+    const font = exercise ? null : document.fonts.load('800 80px "Barlow Condensed"');
+    Promise.all([import("../models/scene"), font]).then(([{mount}]) => {
       // Der Dialog kann schon vor dem Ende des dynamischen Imports schließen.
       if (closed) return;
-      model = mount(canvas, exercise);
+      model = mount(canvas, context, exercise);
       redraw.current = () => {
         const {yaw, tilt, phase} = view.current;
         model.draw(yaw, tilt, phase);

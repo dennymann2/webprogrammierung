@@ -22,7 +22,8 @@
 
   /* Signalfarben */
   --li-amber-300: #ff8149;
-  --li-amber-500: #ff6028;
+  --li-amber-rgb: 255 96 40;
+  --li-amber-500: rgb(var(--li-amber-rgb));
   --li-amber-700: #d94c17;
   --li-amber-950: #371d13;
 

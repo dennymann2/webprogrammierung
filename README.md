@@ -33,6 +33,8 @@ npm run check:build
 npm start
 ```
 
+Three.js wird erst beim Öffnen einer Modellansicht geladen. Geometrie, Renderer und Übungscode liegen in getrennten Dateien, damit Änderungen an der Übung die Bibliothek im Browsercache erhalten. Ohne WebGL 2 bleibt das Standbild sichtbar und der 3D-Download entfällt.
+
 Der Produktionsstart liefert die gebaute SPA und die API gemeinsam unter **http://localhost:3001** aus. `npm run build` erzeugt das Frontend in `dist/`.
 
 ```bash
@@ -43,14 +45,22 @@ npm test
 
 Die Integrationstests starten die API auf einem freien lokalen Port und verwenden eine temporäre Datenbank. Sie prüfen Seed-Daten, Validierung, Progression, PRs, Programmrotation und das unveränderte Datenmodell nach abgelehnten Trainings. Die persönliche lokale Datenbank wird dabei nicht verwendet.
 
+### Testabdeckung und externe Dienste
+
+- `npm run test:coverage` zeigt die Abdeckung der im Node-Testlauf geladenen Module. Die separat im Browser geprüften React-Ansichten sind darin nicht vollständig erfasst.
+- `npm run check:services` prüft die Wger-Livesuche mit dem Suchwort „squat“ sowie den lokalen Plangenerator. Ein Rückgriff auf den Offline-Katalog gilt bei diesem Test als fehlgeschlagene Live-Suche.
+- `npm run check:services -- --openai` prüft Wger und mit einem konfigurierten `OPENAI_API_KEY` die OpenAI-Anbindung. Dieser Aufruf kann Kosten verursachen. Die Anfrage enthält nur den vorgegebenen Beispielwunsch und den Übungskatalog. Der Test prüft die Herkunft und Speicherfähigkeit des Plans und verwendet eine eigene Datenbank im Arbeitsspeicher.
+
+Die automatischen Tests und der Plattformtest auf GitHub benötigen keinen API-Schlüssel. Die Tests simulieren unter anderem ein Zeitlimit, eine abgelehnte Anfrage, unvollständige Antworten und fehlerhafte Trainingspläne.
+
 ## Konfiguration
 
-Die App funktioniert ohne Schlüssel und ohne externe Dienste. Optionale Einstellungen können in einer lokalen `.env` stehen; `.env.example` enthält eine Vorlage.
+Die App funktioniert ohne Schlüssel und ohne externe Dienste. Die Datei `.env.example` enthält eine Vorlage für die optionale lokale Konfiguration in `.env`. Ein vorhandenes `OPENAI_MODEL` hat Vorrang vor dem Standardmodell. Das gewählte Modell muss strukturierte Antworten über die Responses API unterstützen.
 
 ```dotenv
 # Optional: KI-Programme über OpenAI statt des lokalen Generators.
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5.6-terra
+OPENAI_MODEL=gpt-5-mini
 
 # Optional: anderer Speicherort für SQLite (LIFTIN_DB_PATH wird weiterhin gelesen).
 GAINMASTER_DB_PATH=./server/gainmaster.db

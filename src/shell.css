@@ -8,8 +8,8 @@
   --border: rgb(255 255 255 / 0.08);
   --text: #f4f4f5;
   --muted: #a1a1aa;
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --accent-ink: color-mix(in srgb, var(--accent) 76%, white);
+  --accent-soft: rgb(var(--li-amber-rgb) / 12%);
+  --accent-ink: #ff865c;
   --radius: 16px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --gold: #facc15;
@@ -25,13 +25,13 @@ button:active:not(:disabled):not(.li-root *), .button:active { transform: scale(
 input[type="number"], .weight, .set-number, .elapsed-time strong, .rest-timer > strong, .stat-item strong, .summary-metrics strong, .set-table, .history-workout-metrics, .analytics-stat strong, .record-weight, .metric-value, .font-mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .button { border-radius: 11px; color: #09090b; font-weight: 700; min-height: 44px; }
-.button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 84%, white); transform: none; }
+.button:hover:not(:disabled) { background: #ff794a; transform: none; }
 .button.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 .button.secondary:hover:not(:disabled) { background: #2b2b30; }
 .orange, .text-link:hover { color: var(--accent-ink); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
 .subtle-tag { background: var(--surface-2); border-color: var(--border); color: #d4d4d8; }
-.pr-badge, .active-tag, .next-tag { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 23%, transparent); background: var(--accent-soft); }
+.pr-badge, .active-tag, .next-tag { color: var(--accent-ink); border-color: rgb(var(--li-amber-rgb) / 23%); background: var(--accent-soft); }
 .gold-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--gold-border); border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-size: 10px; font-weight: 750; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; }
 .gold-badge.is-large { padding: 4px 10px; font-size: 11px; }
 .status-dot, .pulse-dot { background: var(--accent); box-shadow: none; }
@@ -42,7 +42,7 @@ input[type="number"], .weight, .set-number, .elapsed-time strong, .rest-timer > 
 .modal-header { background: var(--surface); border-color: var(--border); }
 .modal::backdrop { background: rgb(0 0 0 / .72); backdrop-filter: blur(6px); }
 .info-box { background: var(--accent-soft); color: #d4d4d8; border-color: var(--border); }
-.program-panel.is-active { border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.program-panel.is-active { border-color: rgb(var(--li-amber-rgb) / 28%); }
 .program-symbol, .day-letter, .exercise-glyph, .exercise-glyph[data-group] { background: var(--surface-2); color: #d4d4d8; border-color: var(--border); }
 .program-panel.is-active .program-symbol { background: var(--accent-soft); color: var(--accent-ink); }
 .filter-tabs button.selected, .calendar-cell.selected { background: var(--accent); color: #09090b; border-color: var(--accent); }

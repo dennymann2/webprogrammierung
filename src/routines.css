@@ -4,7 +4,7 @@
 .routine-section-tabs { flex-wrap: wrap; }
 .routine-section-tabs button[aria-selected="true"] { background: var(--surface-2); color: var(--text); }
 .routine-section-tabs .tab-label-short { display: none; }
-.tab-api-badge { font-size: 9px; letter-spacing: .8px; font-weight: 700; padding: 2px 6px; border-radius: 5px; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.tab-api-badge { font-size: 9px; letter-spacing: .8px; font-weight: 700; padding: 2px 6px; border-radius: 5px; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid rgb(var(--li-amber-rgb) / 25%); }
 
 /* Programmliste */
 .locked-note { display: flex; align-items: center; gap: 7px; color: var(--muted); margin: -8px 0 20px; }
@@ -14,7 +14,7 @@
 .routine-block.is-open .routine-summary .grow > strong { color: var(--text); }
 .exercise-row-trailing { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .rule-chip { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; font-size: 11px; line-height: 1.4; padding: 4px 9px; border-radius: 7px; color: #d4d4d8; background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.rule-chip.rule-linear, .rule-chip.rule-double, .rule-chip.rule-amrap { color: var(--accent-ink); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 20%, transparent); }
+.rule-chip.rule-linear, .rule-chip.rule-double, .rule-chip.rule-amrap { color: var(--accent-ink); background: var(--accent-soft); border-color: rgb(var(--li-amber-rgb) / 20%); }
 .routine-detail-footer .text-link { background: none; border: 0; color: var(--muted); padding: 6px 0; }
 .routine-detail-footer .text-link:hover:not(:disabled) { color: var(--accent-ink); }
 
@@ -52,7 +52,7 @@
 .rule-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .rule-options label { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; transition: border-color .16s ease, background .16s ease; }
 .rule-options label:hover { border-color: #3f3f46; }
-.rule-options label.selected { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+.rule-options label.selected { border-color: rgb(var(--li-amber-rgb) / 55%); background: var(--accent-soft); }
 .rule-options label:has(input:focus-visible), .goal-options label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rule-options input, .goal-options input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .rule-options strong { font-size: 12px; }
@@ -86,7 +86,7 @@
 .api-tab { display: flex; flex-direction: column; gap: 22px; }
 .api-tab-header h1 { margin-top: 12px; }
 .api-tab-header p { color: var(--muted); font-size: 14px; line-height: 1.7; margin-top: 8px; max-width: 720px; }
-.api-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; padding: 5px 10px; border-radius: 7px; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.api-badge { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; padding: 5px 10px; border-radius: 7px; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid rgb(var(--li-amber-rgb) / 22%); }
 .wger-search { display: flex; flex-direction: column; gap: 12px; }
 .wger-search .search-input { max-width: 640px; }
 .wger-search .search-input input { min-height: 48px; font-size: 14px; }
@@ -117,7 +117,7 @@
 .goal-options { display: flex; flex-direction: column; gap: 8px; }
 .goal-options label { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 13px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
 .goal-options label > svg { margin-top: 2px; color: var(--muted); }
-.goal-options label.selected { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+.goal-options label.selected { border-color: rgb(var(--li-amber-rgb) / 55%); background: var(--accent-soft); }
 .goal-options label.selected > svg { color: var(--accent-ink); }
 .goal-options strong { display: block; font-size: 13px; }
 .goal-options small { display: block; font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 2px; }

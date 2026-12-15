@@ -22,8 +22,13 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
+        // Die Geometrie und der WebGL-Renderer werden unabhängig vom
+        // Übungscode zwischengespeichert und erst mit der Szene geladen.
+        manualChunks(id) {
+          if (id.endsWith("/three/build/three.core.js")) return "three-core";
+          if (id.endsWith("/three/build/three.module.js")) return "three-renderer";
+          if (/\/node_modules\/(?:react|react-dom|react-router-dom)\//.test(id))
+            return "react";
         },
       },
     },
