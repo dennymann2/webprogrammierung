@@ -146,7 +146,7 @@
   background:radial-gradient(ellipse at center,#36373a,#1c1d20);
   flex-shrink:0; overflow:hidden;
 }
-.model-preview img { height:64px; width:100%; object-fit:contain; transform:scale(1.32); }
+.model-preview img { height:64px; width:100%; object-fit:contain; padding:3px 0; }
 .model-preview svg { position:absolute; bottom:4px; right:4px; color:#ddd; }
 .model-preview:hover { outline:1px solid var(--accent); }
 .week { border:var(--line); border-radius:8px; background:var(--surface); padding:22px 26px; }
