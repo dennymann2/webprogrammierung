@@ -1,247 +1,202 @@
+<div align="center">
+
+<img src="public/favicon.svg" alt="" width="64" height="64">
+
 # Gainmaster
 
-Eine Fitness-App, mit der man neben physischen Gains auch sein Wissen erweitert. Lokale Full-Stack-Anwendung mit React, Vite, Express und SQLite: Programme planen, Arbeitssätze protokollieren, Pausen stoppen und den Fortschritt anhand der Trainingshistorie verfolgen. Die Gewichte für das nächste Training passen sich automatisch an die tatsächlich erreichten Wiederholungen an.
+**Krafttraining planen, Sätze per Fingertipp loggen und das nächste Arbeitsgewicht automatisch berechnen lassen.**
 
-**Wissen** bündelt unter `/knowledge` die 40 vorhandenen Beiträge zur Trainingslehre mit Quellen. Suche und Themenfilter lassen sich kombinieren. In Satzpausen läuft nur der Timer.
+[![Plattformtest](https://github.com/dennymann2/webprogrammierung/actions/workflows/compatibility.yml/badge.svg)](https://github.com/dennymann2/webprogrammierung/actions/workflows/compatibility.yml)
+![Node.js 22.12+](https://img.shields.io/badge/Node.js-22.12%2B-5fa04e)
+![React 19](https://img.shields.io/badge/React-19-61dafb)
+![Express 5](https://img.shields.io/badge/Express-5-555)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-0f80cc)
 
-**3D-Ansichten** gibt es für die zwölf mitgelieferten Übungen auf der Startseite, im Katalog und im Training sowie für die zugehörigen Technikbeiträge. Ziehen oder Pfeiltasten drehen das Modell. Mit Start, Pause und dem Schieberegler lässt sich die Bewegung betrachten. Die Modelle sind schematisch. Eigene Übungen bleiben ohne Animation nutzbar. Geräte ohne WebGL zeigen Standbilder.
+![Startseite von Gainmaster mit 3D-Langhantel und dem nächsten Training](docs/screenshots/startseite.jpg)
 
-![Gainmaster auf dem Desktop](docs/gainmaster-preview.png)
+</div>
 
-## Starten
+Gainmaster ist eine Single-Page-Application für alle, die nach einem festen Programm trainieren. Wer im Studio Zettel oder Notiz-App nutzt, muss nach jedem Training selbst ausrechnen, ob das Gewicht steigt. Gainmaster speichert jeden Satz und wendet die Progressionsregel der Übung an. Beim nächsten Training steht das passende Gewicht schon da. Dazu kommen Verlauf, Statistik, ein Wissensbereich mit 40 belegten Beiträgen und animierte 3D-Modelle der Übungen.
 
-Für Windows, macOS und Linux empfehlen wir **Node.js 24 LTS** mit npm 11 oder 12. Das Projekt setzt mindestens Node.js 22.12 voraus. Für die Erstinstallation werden Git, Internetzugriff auf npm und GitHub sowie ein beschreibbarer Projektordner benötigt. Die Ports **5173** und **3001** müssen frei sein.
+Projekt im Modul Web Programmierung, DHBW, IV. Quartal 2026.
 
-```sh
+## Inhalt
+
+- [Schnellstart](#schnellstart)
+- [Funktionen](#funktionen)
+- [Prüfungsanforderungen](#prüfungsanforderungen)
+- [Technologien](#technologien)
+- [Architektur](#architektur)
+- [Projektstruktur](#projektstruktur)
+- [Befehle](#befehle)
+- [Konfiguration](#konfiguration)
+- [Tests und Qualität](#tests-und-qualität)
+- [Fehlerbehebung](#fehlerbehebung)
+- [Weitere Dokumentation](#weitere-dokumentation)
+
+## Schnellstart
+
+Voraussetzungen: [Node.js](https://nodejs.org/) 22.12 oder neuer (empfohlen 24 LTS), Git, freie Ports **5173** und **3001**.
+
+```bash
 git clone https://github.com/dennymann2/webprogrammierung.git
 cd webprogrammierung
 npm install
 npm run dev
 ```
 
-Danach **http://127.0.0.1:5173** im Browser öffnen. `npm run dev` startet das Vite-Frontend und das Express-Backend gemeinsam. Vite leitet `/api` an `http://127.0.0.1:3001` weiter. Zum Beenden im Terminal **Strg+C** drücken.
+Dann **http://127.0.0.1:5173** öffnen. `npm run dev` startet Frontend (Vite) und Backend (Express) gemeinsam. Beim ersten Start legt das Backend `server/gainmaster.db` mit Demodaten an: zwei Programme, zwölf Übungen, acht Trainings der letzten vier Wochen und 40 Wissensbeiträge. Ein API-Schlüssel oder Internetzugang ist nicht nötig. Beenden mit **Strg+C**.
 
-**Bestehende Installation aktualisieren**
+## Funktionen
 
-Beende die App vor dem Update und führe im Projektordner `git pull --ff-only`, `npm install` und `npm run dev` aus. Die lokale Datenbank bleibt erhalten. Ab Version 13 liefert `better-sqlite3` die SQLite-Module für Windows, macOS und Linux auf x64 und ARM64 direkt mit. Auch das optionale macOS-Paket `fsevents` enthält sein fertiges Modul. Deshalb deaktiviert `allowScripts` in `package.json` die Installationsskripte für diese beiden Pakete und erlaubt das Skript der festgelegten `esbuild`-Version.
+| Bereich | Was du damit machst |
+| --- | --- |
+| **Heute** (Startseite) | Siehst das nächste Training mit Übungen, Sätzen und Gewichten und startest es mit einem Klick. Eine Anleitung erklärt die Bedienung. |
+| **Training** | Tippst nach jedem Satz auf „Satz loggen“. Der Pausentimer startet automatisch, Scheibenrechner und Aufwärmsätze helfen beim Beladen der Stange. Ein Neuladen der Seite verliert nichts. |
+| **Programme** | Stellst Routinen zusammen und wählst je Übung eine Progressionsregel: linear, Double Progression, AMRAP oder konstant. Eingaben werden sofort geprüft. |
+| **Übungssuche und Generator** | Suchst Übungen in der öffentlichen Wger-Datenbank und lässt dir ein Programm vorschlagen, per OpenAI oder lokalem Regelwerk. |
+| **Verlauf** | Findest jedes Training in einer Kalender-Heatmap mit Volumen, besten Sätzen und Rekorden. |
+| **Statistik** | Verfolgst geschätztes 1RM, Arbeitsgewicht und Volumen je Übung als Diagramm. |
+| **Wissen** | Durchsuchst 40 Beiträge zur Trainingslehre mit Quellenangabe, filterbar nach Thema. |
+| **3D-Ansichten** | Siehst zwölf Übungen als drehbare Animation im Trainingstempo, mit hervorgehobenen Zielmuskeln. |
 
-Beim ersten Backend-Start entsteht automatisch `server/gainmaster.db`. Tabellen und Demo-Daten werden ohne zusätzliche Einrichtung angelegt: zwei komplette Programme, zwölf Übungen, acht Trainings mit Sätzen aus den letzten vier Wochen, 40 Lernkarten und ein Demo-Lernstand. Bestehende Daten bleiben bei einem Neustart erhalten; eine vorhandene `server/liftin.db` aus der Zeit vor der Umbenennung wird weiterverwendet, neue Lernkarten kommen automatisch dazu.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/training.jpg" alt="Laufendes Training mit drei geloggten Sätzen und Pausentimer"></td>
+    <td width="50%"><img src="docs/screenshots/statistik.jpg" alt="Statistik mit Kennzahlen und 1RM-Verlauf"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/3d-ansicht.jpg" alt="3D-Ansicht des Kreuzhebens mit Wiedergabe-Steuerung"></td>
+    <td align="center"><img src="docs/screenshots/mobil.jpg" alt="Startseite auf dem Smartphone mit unterer Navigation" width="60%"></td>
+  </tr>
+</table>
 
-```bash
-npm run build
-npm run check:build
-npm start
+## Prüfungsanforderungen
+
+| Anforderung | Umsetzung | Wo im Code |
+| --- | --- | --- |
+| Lauffähigkeit | `npm install` und `npm run dev` starten Frontend und Backend, die Datenbank richtet sich selbst ein | `package.json`, `server/db.js` |
+| Build-Fähigkeit | `npm run build` erzeugt die produktionsreife App in `dist/` | `vite.config.js` |
+| Landing Page | Startseite mit Zweck, nächster Einheit und aufklappbarer Anleitung | `src/pages/HomeDashboard.jsx` |
+| Dynamisches Element | Sätze loggen, Pausentimer, Filter, Diagramme und 3D-Modelle ändern die Ansicht ohne Neuladen | `src/pages/ActiveWorkoutPage.jsx` |
+| Komponentenstruktur | Wiederverwendbare Komponenten, eigenes Design-System mit Primitives | `src/components/`, `src/design/primitives.jsx` |
+| State Management | Globaler Zustand mit `useReducer` und Context, Speicherung des laufenden Trainings | `src/context/` |
+| Routing | Sechs Bereiche mit React Router, Deep-Links wie `/history?day=…` | `src/App.jsx` |
+| Datenbank (Bonus) | SQLite über ein Express-Backend, Trainingsabschluss als Transaktion | `server/db.js`, `server/index.js` |
+| Externe API (Bonus) | Wger-Übungssuche und OpenAI-Programmgenerator, jeweils mit Offline-Rückfall | `server/external.js` |
+| Validierung (Bonus) | Prüfung beim Tippen im Formular und erneut auf dem Server, deutsche Fehlermeldungen je Feld | `src/utils/routineValidation.js`, `server/validators.js` |
+| Responsiveness | Obere Navigation ab 900 px, darunter Tab-Leiste, getestet bis 375 px | `src/forge.css`, `src/design/app-shell.css` |
+
+## Technologien
+
+| Schicht | Einsatz |
+| --- | --- |
+| Frontend | React 19, React Router 7, Vite 7 |
+| Styling | Eigenes Design-System aus CSS-Variablen ([`DESIGN.md`](DESIGN.md)), Tailwind CSS 4 für Basisstile und die Programmliste |
+| 3D | Three.js, wird erst beim Öffnen einer 3D-Ansicht geladen |
+| Backend | Node.js mit Express 5 |
+| Datenbank | SQLite über better-sqlite3 |
+| Externe Dienste | Wger-API, optional OpenAI Responses API |
+| Tests | Node.js Test Runner, GitHub Actions auf Windows, macOS und Linux |
+
+## Architektur
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React-Komponenten] -->|dispatch| R[workoutReducer]
+    R --> C[WorkoutContext]
+    C --> UI
+    C <-->|Sicherung| LS[(localStorage)]
+  end
+  C -->|fetch /api| V[Vite-Proxy]
+  V --> E[Express-API]
+  E --> VAL[validators.js]
+  E --> P[progression.js]
+  E <--> DB[(SQLite)]
+  E -.-> W[Wger-API]
+  E -.-> O[OpenAI]
 ```
 
-Three.js wird erst beim Öffnen einer Modellansicht geladen. Geometrie, Renderer und Übungscode liegen in getrennten Dateien, damit Änderungen an der Übung die Bibliothek im Browsercache erhalten. Ohne WebGL 2 bleibt das Standbild sichtbar und der 3D-Download entfällt. Die Übungsszenen erzeugen ihr Studiolicht lokal aus der `RoomEnvironment` von Three.js, verwenden Neutral-Tone-Mapping und weiche Bodenschatten. Die Kamera rahmt jede Übung über den gesamten Bewegungsablauf ein. Die Standbilder unter `public/models/` stammen aus derselben Szene. Die Wiedergabe folgt einem Trainingstempo aus `src/models/motion.js`: Die nachgebende Phase dauert länger als die überwindende, an beiden Umkehrpunkten hält die Bewegung kurz an. Ein Test prüft, dass Geräte und Arme in keiner Phase in den Körper eindringen und die Sohlen bei der Beinpresse flach auf der Fußplatte liegen. Die Segmentlängen der Figur folgen den Proportionen nach Drillis und Contini (1966), die Umfänge den Mittelwerten von ANSUR II. Weitere Tests vergleichen die Gelenkwinkel in den Schlüsselpositionen mit Sollbereichen aus Bewegungsstudien und Referenzvideos.
+Ein Tipp auf „Satz loggen“ löst die Aktion `LOG_SET` aus. Der Reducer berechnet den neuen Zustand, die Komponenten zeichnen sich neu, und der Context sichert das laufende Training in `localStorage`. Beim Abschluss schickt `api()` das Training an `POST /api/workouts/complete`. Der Server prüft die Daten, speichert Training und Sätze in einer Transaktion und berechnet die Gewichte für das nächste Mal.
 
-Der Produktionsstart liefert die gebaute SPA und die API gemeinsam unter **http://localhost:3001** aus. `npm run build` erzeugt das Frontend in `dist/`.
+## Projektstruktur
+
+```text
+├── src/
+│   ├── App.jsx              Routing und App-Rahmen
+│   ├── main.jsx             Einstieg, Router und Context
+│   ├── lib.js               API-Client, Formatierung, Hilfsfunktionen
+│   ├── pages/               Eine Datei je Bereich (Heute, Training, Programme …)
+│   ├── components/          Wiederverwendbare Teile nach Bereich gruppiert
+│   ├── context/             Globaler Zustand: WorkoutContext und workoutReducer
+│   ├── design/              Design-System: Tokens, Komponenten, Primitives
+│   ├── models/              3D-Szene, Figur, Hantel und Wiedergabetempo
+│   └── utils/               Reine Funktionen: Statistik, Gym-Mathematik, Validierung
+├── server/
+│   ├── index.js             Express-API und Trainingsabschluss
+│   ├── db.js                SQLite-Schema und Demodaten
+│   ├── progression.js       Progressionsregeln und Epley-1RM
+│   ├── validators.js        Serverseitige Prüfung aller Eingaben
+│   ├── external.js          Wger-Suche und Programmgenerator
+│   └── knowledge*.js        Wissensbeiträge und Lernlogik
+├── tests/                   Unit- und Integrationstests
+├── scripts/                 Prüfskripte für Build, Start und externe Dienste
+├── public/                  Favicon und Vorschaubilder der 3D-Modelle
+└── docs/                    Weiterführende Dokumentation und Screenshots
+```
+
+## Befehle
+
+| Befehl | Wirkung |
+| --- | --- |
+| `npm run dev` | Startet Frontend und Backend für die Entwicklung |
+| `npm run build` | Erzeugt die Produktionsversion in `dist/` |
+| `npm start` | Liefert Build und API gemeinsam unter http://localhost:3001 aus |
+| `npm test` | Führt alle automatischen Tests aus |
+| `npm run test:coverage` | Zeigt zusätzlich die Testabdeckung |
+| `npm run check:build` | Vergleicht `dist/` mit einem frischen Neubau |
+| `npm run check:services` | Prüft die Wger-Livesuche und den Programmgenerator |
+
+## Konfiguration
+
+Gainmaster läuft ohne Konfiguration. Optional lässt sich `.env.example` nach `.env` kopieren:
+
+| Variable | Zweck | Standard |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Programmvorschläge über OpenAI statt des lokalen Generators | leer |
+| `OPENAI_MODEL` | Modell für die Programmgenerierung | `gpt-5-mini` |
+| `GAINMASTER_DB_PATH` | Speicherort der Datenbank | `server/gainmaster.db` |
+| `PORT` | Port des Backends | `3001` |
+
+Der API-Schlüssel bleibt auf dem Server und darf kein `VITE_`-Präfix erhalten. Für `npm run dev` muss der Port bei 3001 bleiben, weil der Vite-Proxy dorthin weiterleitet.
+
+## Tests und Qualität
 
 ```bash
 npm test
 ```
 
-`npm run check:build` vergleicht alle Dateien in `dist/` mit einem separaten Neubau und meldet zusätzliche, fehlende oder abweichende Dateien. Der vorhandene Build bleibt dabei unverändert.
+Die Tests laufen ohne Browser, Internet und API-Schlüssel. Sie decken API und Datenbank, Validierung, Progression, Rekorde, Trainingszustand, Statistik, Gym-Mathematik und die 3D-Bewegungen ab. Die Integrationstests nutzen eine eigene temporäre Datenbank, die lokale Datenbank bleibt unberührt.
 
-Die Integrationstests starten die API auf einem freien lokalen Port und verwenden eine temporäre Datenbank. Sie prüfen Seed-Daten, Validierung, Progression, PRs, Programmrotation und das unveränderte Datenmodell nach abgelehnten Trainings. Die persönliche lokale Datenbank wird dabei nicht verwendet.
+- **GitHub Actions** prüft Start, Tests und Build bei jedem Push auf `main` unter Windows, macOS und Linux.
+- **3D-Modelle:** Tests stellen sicher, dass Geräte und Gliedmaßen nicht ineinanderlaufen und die Gelenkwinkel in den Sollbereichen aus Bewegungsstudien liegen.
+- **Sicherheit:** vorbereitete SQL-Statements, serverseitige Prüfung jeder Eingabe, Origin-Prüfung für schreibende Anfragen und eine Content-Security-Policy. Details in [`docs/technik.md`](docs/technik.md#sicherheit).
 
-### Testabdeckung und externe Dienste
+## Fehlerbehebung
 
-- `npm run test:coverage` zeigt die Abdeckung der im Node-Testlauf geladenen Module. Die separat im Browser geprüften React-Ansichten sind darin nicht vollständig erfasst.
-- `npm run check:services` prüft die Wger-Livesuche mit dem Suchwort „squat“ sowie den lokalen Plangenerator. Ein Rückgriff auf den Offline-Katalog gilt bei diesem Test als fehlgeschlagene Live-Suche.
-- `npm run check:services -- --openai` prüft Wger und mit einem konfigurierten `OPENAI_API_KEY` die OpenAI-Anbindung. Dieser Aufruf kann Kosten verursachen. Die Anfrage enthält nur den vorgegebenen Beispielwunsch und den Übungskatalog. Der Test prüft die Herkunft und Speicherfähigkeit des Plans und verwendet eine eigene Datenbank im Arbeitsspeicher.
-
-Die automatischen Tests und der Plattformtest auf GitHub benötigen keinen API-Schlüssel. Die Tests simulieren unter anderem ein Zeitlimit, eine abgelehnte Anfrage, unvollständige Antworten und fehlerhafte Trainingspläne.
-
-## Konfiguration
-
-Die App funktioniert ohne Schlüssel und ohne externe Dienste. Die Datei `.env.example` enthält eine Vorlage für die optionale lokale Konfiguration in `.env`. Ein vorhandenes `OPENAI_MODEL` hat Vorrang vor dem Standardmodell. Das gewählte Modell muss strukturierte Antworten über die Responses API unterstützen.
-
-```dotenv
-# Optional: KI-Programme über OpenAI statt des lokalen Generators.
-OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5-mini
-
-# Optional: anderer Speicherort für SQLite (LIFTIN_DB_PATH wird weiterhin gelesen).
-GAINMASTER_DB_PATH=./server/gainmaster.db
-
-# Optional: Backend-Port für den Produktionsstart.
-PORT=3001
-```
-
-Für `npm run dev` den Backend-Port bei **3001** belassen, damit er mit dem konfigurierten Vite-Proxy übereinstimmt. Der API-Schlüssel bleibt ausschließlich auf dem Server und darf keinen `VITE_`-Präfix erhalten.
-
-Zum Zurücksetzen der Demo den Server beenden, `server/gainmaster.db` (bzw. eine ältere `server/liftin.db`) und gegebenenfalls die zugehörigen `-wal`- und `-shm`-Dateien entfernen und neu starten. Dadurch gehen gespeicherte Trainings und Änderungen verloren.
-
-## Aufbau
-
-- `src/`: React-SPA mit Trainingsansicht, Programmen, Übungskatalog, Historie und Analytics.
-- `DESIGN.md` und `src/design/`: eigenes Design-System „Instrument“ (Tokens, Komponenten, React-Primitives). Unter `/system` ist jede Komponente live zu sehen. App-Rahmen und Trainingsansicht nutzen es bereits; Startseite, Programme, Verlauf und Statistik sind noch im vorherigen Stil (Tailwind und CSS) und folgen.
-- `src/pages/RoutinesPage.jsx`: Reiter für Programme & Routinen, Übungsbibliothek sowie die beiden externen Schnittstellen (Wger Explorer, AI Generator).
-- `src/pages/HistoryPage.jsx`: Activity-Heatmap (`src/components/history/ActivityCalendar.jsx`) mit Tagesfilter und Session-Cards (`WorkoutSessionCard.jsx`) mit Dauer, Volumen, Sätzen, besten Sätzen je Übung und PR-Badges. Filter und Deep-Links stehen in der URL (`?day=2026-10-21`, `?workout=3`).
-- `src/pages/AnalyticsPage.jsx`: Übungsauswahl (`?exercise=1`), vier KPI-Karten (Epley-1RM, Max Weight, bestes Satz-Volumen, Progressions-Trend über 4 Wochen), das eigene SVG-Liniendiagramm `src/components/analytics/ExerciseProgressChart.jsx` (1RM, Arbeitsgewicht, Volumen; Hover- und Tastatur-Tooltips) und die Muskelgruppen-Verteilung der letzten 30 Tage.
-- `src/utils/workoutStats.js`: reine Auswertungsfunktionen für Verlauf und Statistik; `src/utils/workoutMath.js`: Epley, Greedy-Scheibenrechner und Warm-up-Generator.
-- `src/context/WorkoutContext.jsx` und `workoutReducer.js`: globaler Zustand per `useReducer`, Pausentimer und Speicherung des laufenden Trainings.
-- `src/components/routines/RoutineExerciseModal.jsx`: Formular für neue Routinen, eigene Übungen und Progressionsregeln mit Echtzeit-Validierung (`src/utils/routineValidation.js`) und Banner für serverseitige HTTP-400-Fehler.
-- `server/db.js`: SQLite-Schema, Fremdschlüssel und einmaliges Seeding. Programme enthalten Routinen, Routinen enthalten konfigurierte Übungen; abgeschlossene Trainings und deren Sätze werden getrennt gespeichert.
-- `server/index.js`: Express-API und transaktionaler Trainingsabschluss mit automatischer Progression und PR-Erkennung.
-- `server/progression.js`: nachvollziehbare Progressionsregeln und Epley-Berechnung.
-- `server/validators.js`: strikte serverseitige Prüfung und deutsche Fehlermeldungen je Eingabefeld.
-- `server/external.js`: Wger-Anbindung und KI- beziehungsweise regelbasierte Programmgenerierung.
-- `server/knowledge.js`: reine Lernlogik für Pausenwissen (Leitner-Stufen, Fälligkeit, Kartenauswahl, Wissensstand); `server/knowledge-routes.js`: die zugehörigen Endpunkte; `server/knowledge-cards.js`: die 40 mitgelieferten Karten mit Quellen.
-- `src/pages/KnowledgePage.jsx` liest Beiträge über `GET /api/knowledge/library`. Die älteren Quiz-Endpunkte bleiben für bestehende Clients erhalten.
-- `src/components/Model.jsx` lädt Three.js und die prozeduralen Modelle in `src/models/` bei Bedarf. Die Standbilder liegen unter `public/models/`.
-- `tests/api.test.js`: Integrationstests gegen eine echte Express-Instanz und eine isolierte SQLite-Datenbank.
-
-## Design-System und bewusste Abweichungen von der Vorgabe
-
-Die ursprüngliche Vorgabe sah fünf wählbare Akzentfarben, abgerundete Zink-Karten, eine 256-px-Seitenleiste ab 768 px und eine Glas-Tab-Leiste vor. Diese Teile wurden bewusst durch das Design-System in `DESIGN.md` ersetzt:
-
-- Orange markiert Aktionen und die aktuelle Auswahl. Grün, Rot und Cyan kennzeichnen erreichte Ziele, Fehlversuche und Rekorde.
-- Barlow Condensed für Titel, Saira für Messwerte und DM Sans für Navigation und Fließtext.
-- Ab 900 px steht die Navigation oben. Auf kleineren Geräten sind die sechs Bereiche über die untere Leiste erreichbar.
-
-## Sicherheit
-
-- Alle SQL-Werte gehen als Parameter in vorbereitete Statements. Die einzigen Template-Strings in SQL setzen feste Spaltennamen aus `ROUTINE_DEFAULTS` ein, nie Eingaben.
-- Jede Eingabe wird serverseitig geprüft (`server/validators.js`). Freitext wird erst nach der Längenprüfung bereinigt, damit übergroße Eingaben den Server nicht blockieren.
-- Bei schreibenden Browseranfragen müssen Protokoll, Host und Port der Origin mit dem Server übereinstimmen. Der Vite-Entwicklungsserver sperrt SQLite-Dateien inklusive Journalen. Nur lokale Hostnamen werden angenommen (Schutz gegen DNS-Rebinding); mit `HOST=0.0.0.0` lässt sich der Server bewusst im Netz freigeben.
-- Die ausgelieferte Seite sendet eine Content-Security-Policy und darf nicht eingebettet werden.
-- Wger- und KI-Endpunkte haben Zeitlimits und Ratenbegrenzungen; der API-Schlüssel bleibt auf dem Server.
-
-Die Anwendung ist eine **lokale Demo für eine Person**. Es gibt keine Anmeldung oder Benutzertrennung. Für eine öffentliche Mehrbenutzerinstallation müssen unter anderem Authentifizierung, Zugriffsrechte und eine passende Betriebsumgebung ergänzt werden.
-
-## API-Beispiele
-
-`GET /api/bootstrap` liefert Programme mit verschachtelten Routinen und Übungskonfigurationen, zusätzlich eine flache Routinenliste, den Übungskatalog, historische Workouts mit Sätzen und den Wissensstand. Die IDs in den folgenden Beispielen müssen aus dieser Antwort übernommen werden.
-
-```bash
-curl http://localhost:3001/api/bootstrap
-
-curl -X POST http://localhost:3001/api/exercises \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Cable Face Pull","muscle_group":"Shoulders","equipment":"cable","bar_weight":0}'
-
-curl -X PATCH http://localhost:3001/api/routine-exercises/1 \
-  -H 'Content-Type: application/json' \
-  -d '{"current_weight":80,"target_sets":5,"target_reps_min":5,"target_reps_max":5,"progression_type":"linear","weight_increment":2.5}'
-```
-
-Eine neue Routine wird mit `POST /api/routines` angelegt. `PUT /api/routines/:id` ersetzt Name, Reihenfolge und Übungen einer Routine in einem Schritt; `POST /api/routines/:id/exercises` fügt eine Katalogübung (`exercise_id`) oder eine neue eigene Übung (`exercise: { name, muscle_group, equipment }`) samt Progressionsregel hinzu. Sie gehört zu einem vorhandenen Programm und enthält die Konfigurationen vorhandener Übungen:
-
-```json
-{
-  "program_id": 1,
-  "name": "Zusatztraining",
-  "exercises": [
-    {
-      "exercise_id": 2,
-      "target_sets": 3,
-      "target_reps_min": 8,
-      "target_reps_max": 12,
-      "current_weight": 40,
-      "progression_type": "double",
-      "weight_increment": 2.5
-    }
-  ]
-}
-```
-
-`POST /api/workouts/complete` nimmt das komplette Training entgegen. Jede Übung der Routine muss mit mindestens der konfigurierten Anzahl an Arbeitssätzen enthalten sein. Das folgende Beispiel zeigt die Struktur eines einzelnen Satzes; `sets` muss für einen gültigen Abschluss um alle übrigen Sätze ergänzt werden:
-
-```json
-{
-  "routine_id": 1,
-  "started_at": "2026-10-23T08:00:00.000Z",
-  "notes": "Gute Technik, nächstes Mal steigern.",
-  "request_id": "eindeutige-id-des-trainings",
-  "sets": [
-    {
-      "exercise_id": 1,
-      "set_number": 1,
-      "set_type": "working",
-      "weight": 80,
-      "target_reps": 5,
-      "completed_reps": 5,
-      "rpe": 8
-    }
-  ]
-}
-```
-
-Die Antwort enthält `workout` mit den gespeicherten Sätzen, `progressionChanges` mit altem und neuem Gewicht samt Begründung sowie `newPRs`. Ein wiederholter Aufruf mit derselben `request_id` speichert das Training nicht erneut und wendet die Progression nicht doppelt an.
-
-Ungültige Daten ergeben **HTTP 400** mit konkreten deutschen Meldungen:
-
-```json
-{
-  "errors": {
-      "current_weight": "Gewicht muss in 0.25-kg-Schritten angegeben werden"
-  }
-}
-```
-
-Übungs- und Routinennamen haben 3–60 Zeichen und dürfen keine Injection-Zeichen enthalten. Gewichte liegen zwischen 0 und 500 kg in 0,25-kg-Schritten, Sätze zwischen 1 und 15, Wiederholungsgrenzen zwischen 1 und 100 mit `min <= max` (bei Double Progression `min < max`), Steigerungen zwischen 0,5 und 25 kg und die Pause nach erfolgreichen Sätzen zwischen 10 und 600 Sekunden. Das Frontend prüft dieselben Regeln bereits während der Eingabe.
-
-### Wissen
-
-`GET /api/knowledge/library` liefert Thema, Frage, Erklärung, Quelle, Quellenart und ggf. Übungs-ID. Die Abfrage schreibt keinen Lernfortschritt.
-
-### Frühere Quiz-API
-
-```bash
-# Nächste Karte für eine laufende Pause (ohne Lösung und Begründung)
-curl 'http://localhost:3001/api/knowledge/next?context=rest&exercise_id=1&workout_request_id=mein-training-001'
-
-# Antwort werten: 201 mit richtig/falsch, Begründung, Quelle und neuer Stufe
-curl -X POST http://localhost:3001/api/knowledge/cards/12/answers \
-  -H 'Content-Type: application/json' \
-  -d '{"choice":1,"context":"rest","exercise_id":1,"workout_request_id":"mein-training-001","request_id":"antwort-0001"}'
-
-curl http://localhost:3001/api/knowledge/summary
-```
-
-Der Quiz-Endpunkt für die nächste Karte enthält keine Lösung. `choice` muss eine der angezeigten Antworten sein, `context` ist `rest`, `rest_fail` oder `library`; Pausenkarten brauchen die `workout_request_id` des laufenden Trainings. Dieselbe `request_id` liefert die gespeicherte Antwort erneut (200), mit anderer Wahl ergibt sie 409. Jede Karte zählt pro Training einmal, höchstens fünf Karten pro Training werden gewertet (sonst 409).
-
-## Automatische Progression
-
-Der Trainingsabschluss speichert Workout, Sätze, neue Gewichte, Fehlversuche und die Programmrotation in einer SQLite-Transaktion. Ungültige oder unvollständige Trainings ändern den Zustand nicht. Aufwärmsätze zählen weder für die Progressionsentscheidung noch für PRs.
-
-| Modus | Verhalten |
+| Problem | Lösung |
 | --- | --- |
-| Linear | Erreichen alle Arbeitssätze mindestens die unteren Zielwiederholungen, steigt das Gewicht um `weight_increment`. Andernfalls steigt die Anzahl aufeinanderfolgender Fehlversuche. |
-| Double | Das Gewicht steigt erst, wenn alle Arbeitssätze die obere Wiederholungsgrenze erreichen. Im Bereich zwischen Minimum und Maximum bleibt es gleich. |
-| AMRAP | Erreichen alle Arbeitssätze das Minimum und der letzte Arbeitssatz ist ein AMRAP-Satz mit mindestens drei zusätzlichen Wiederholungen, verdoppelt sich die Steigerung. Ohne Bonus gilt bei erfolgreichem Training die normale Steigerung. |
-| Keine | Das Gewicht bleibt unverändert. |
+| „Port 5173 is already in use“ | Ein anderer Dev-Server läuft noch. Beenden oder Terminal schließen und neu starten. |
+| „Server nicht erreichbar“ in der App | Das Backend auf Port 3001 läuft nicht. `npm run dev` neu starten, nicht nur `vite`. |
+| Fehler bei `npm install` | Node-Version mit `node -v` prüfen, mindestens 22.12. |
+| Demo zurücksetzen | Server beenden, `server/gainmaster.db` samt `-wal`- und `-shm`-Datei löschen, neu starten. |
+| Kein Internet im Raum | Kein Problem: Übungssuche und Generator greifen auf lokale Daten zurück und kennzeichnen das. |
 
-Beim konfigurierten Grenzwert für aufeinanderfolgende Fehlversuche wird das Gewicht um `deload_percent` reduziert, auf 2,5 kg gerundet und der Fehlversuchszähler zurückgesetzt. Erfolgreiche Sätze setzen den Zähler entsprechend der gewählten Regel zurück.
+## Weitere Dokumentation
 
-Kommt eine linear progressierte Übung mit identischem Schema (Sätze × Wiederholungen) in mehreren Routinen desselben Programms vor, teilen sich diese Einträge ein Arbeitsgewicht und einen Fehlversuchszähler. Beispiel: Die Kniebeuge in StrongLifts Workout A und B steigt nach jeder Einheit, unabhängig davon, welches Workout trainiert wurde. Manuelle Gewichtsänderungen im Routine-Editor werden ebenso übernommen. Double-Progression-Übungen bleiben pro Routine getrennt, damit unterschiedliche Wiederholungsbereiche eigene Gewichte behalten.
+- [`docs/api.md`](docs/api.md): alle Endpunkte mit Beispielanfragen und Fehlerformat
+- [`docs/technik.md`](docs/technik.md): Progressionsregeln, Sicherheit, 3D-Modelle, Aktualisierung und Verifikation
+- [`DESIGN.md`](DESIGN.md): Design-System mit Farben, Typografie und Komponenten, live unter `/system`
 
-PRs verwenden den geschätzten Epley-1RM: **Gewicht × (1 + Wiederholungen / 30)**. Nur ein Wert über dem bisherigen Maximum ist ein neuer Rekord. Nach einem abgeschlossenen Training rotiert das Programm zur nächsten Routine; nach der letzten Routine beginnt es wieder mit der ersten.
-
-## Externe Dienste und Offline-Verhalten
-
-```bash
-curl 'http://localhost:3001/api/external/wger?query=squat'
-
-curl -X POST http://localhost:3001/api/ai/generate-routine \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt":"3 Tage Push Pull Legs mit Fokus auf Bankdrücken","daysPerWeek":3,"equipment":"all","goal":"muscle"}'
-```
-
-`goal` ist `strength` (Kraft / Powerlifting), `muscle` (Hypertrophie) oder `fullbody` (Ganzkörper). Die Antwort enthält nur eine Vorschau (`draft`) und speichert noch nichts. `POST /api/ai/save-program` mit `{ "program": draft, "activate": true }` prüft den Plan erneut, speichert ihn und setzt ihn als aktives Programm.
-
-Die Übungssuche fragt live die öffentliche Wger-API ab (`/api/v2/exerciseinfo/?name__search=…&language=2`; der frühere Endpunkt `/exercise/search/` wurde von Wger entfernt). Ist sie nicht erreichbar, liefert der Server gekennzeichnete lokale Ergebnisse. Die App bleibt nutzbar, wenn im Prüfungsraum keine Internetverbindung besteht.
-
-Mit `OPENAI_API_KEY` versucht die Programmgenerierung ein strukturiertes Programm über OpenAI zu erstellen. Ohne Schlüssel oder bei einem API-Fehler übernimmt ein regelbasierter Generator, der Trainingshäufigkeit, Ziel und Ausrüstung berücksichtigt. Die Herkunft beziehungsweise der Fallback wird in der Antwort und in der Oberfläche kenntlich gemacht. Auch automatisch erzeugte Programme werden vor dem Speichern serverseitig geprüft.
-
-## Verifikation
-
-- `npm install`, gemeinsamer Entwicklungsstart, Vite-Proxy und Produktionsbuild geprüft.
-- Automatisierte Tests (Integration, Progression, Reducer, Formularvalidierung, Gym-Arithmetik und Auswertungen) für Datenbank, API, Validierung, Progression und Deload-Grenzen, PRs, Idempotenz, Rotation, Offline-Fallback, Sicherheits-Header, 1RM/KPIs, Heatmap und Muskelgruppen. Ein Test belegt, dass der Greedy-Scheibenrechner für jedes Gewicht bis 500 kg die minimale Scheibenanzahl liefert.
-- Im Browser geprüft: komplettes Training mit 15 Arbeitssätzen, Wiederaufnahme nach Neuladen, Speicherung, drei neue PRs, Gewichtserhöhung und Rotation zum nächsten Training; außerdem eigene Übung, neuer Trainingstag, Programmgenerator und Kalenderdetails.
-- Responsive Ansichten für Desktop, Tablet und Smartphone mit Tastaturfokus und reduzierter Bewegung.
-- Die Wger-Livesuche liefert echte Ergebnisse; ohne Verbindung greift der markierte Fallback. OpenAI wurde ohne bezahlten Live-Aufruf über simulierte Antworten geprüft; der lokale Generator funktioniert ohne API-Schlüssel.
-
-Offizielle Schnittstellendokumentation: [Wger API](https://wger.readthedocs.io/en/latest/api/api.html), [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses).
+Bei der Entwicklung wurden KI-Werkzeuge zur Unterstützung eingesetzt, wie es die Prüfungsvorgaben ausdrücklich erlauben.

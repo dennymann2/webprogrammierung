@@ -641,8 +641,10 @@ if (existsSync(distPath)) {
   app.use(express.static(distPath));
   // Veraltete Chunk-URLs dürfen nicht als erfolgreich geladenes HTML enden.
   app.use(["/assets", "/models"], (_req, res) => res.status(404).end());
+  // Mit root prüft Express nur den relativen Teil auf versteckte Ordner. Ein
+  // absoluter Pfad wie ~/.projekte/gainmaster/dist würde sonst abgelehnt.
   app.get("/{*splat}", (_req, res) =>
-    res.sendFile(resolve(distPath, "index.html")),
+    res.sendFile("index.html", { root: distPath }),
   );
 }
 // Zentrale Fehlerbehandlung (Express erkennt sie an den vier Parametern).

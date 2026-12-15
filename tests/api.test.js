@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -985,6 +986,17 @@ describe("Gainmaster API integration", { concurrency: false }, () => {
       });
       assert.equal(result.status, status);
       assert.deepEqual(Object.keys(await result.json()), ["errors"]);
+    }
+  });
+
+  test("direct links to app pages return the SPA document", async (t) => {
+    // In der CI laufen die Tests vor dem Build. Ohne dist gibt es nichts auszuliefern.
+    if (!existsSync(new URL("../dist/index.html", import.meta.url))) return t.skip("kein Build vorhanden");
+    for (const path of ["/history", "/analytics", "/routines?tab=exercises"]) {
+      const response = await fetch(baseUrl + path);
+      assert.equal(response.status, 200, path);
+      assert.match(response.headers.get("content-type"), /text\/html/);
+      assert.match(await response.text(), /<title>Gainmaster<\/title>/);
     }
   });
 
