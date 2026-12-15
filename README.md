@@ -33,7 +33,7 @@ npm run check:build
 npm start
 ```
 
-Three.js wird erst beim Öffnen einer Modellansicht geladen. Geometrie, Renderer und Übungscode liegen in getrennten Dateien, damit Änderungen an der Übung die Bibliothek im Browsercache erhalten. Ohne WebGL 2 bleibt das Standbild sichtbar und der 3D-Download entfällt.
+Three.js wird erst beim Öffnen einer Modellansicht geladen. Geometrie, Renderer und Übungscode liegen in getrennten Dateien, damit Änderungen an der Übung die Bibliothek im Browsercache erhalten. Ohne WebGL 2 bleibt das Standbild sichtbar und der 3D-Download entfällt. Die Übungsszenen erzeugen ihr Studiolicht lokal aus der `RoomEnvironment` von Three.js, verwenden Neutral-Tone-Mapping und weiche Bodenschatten. Die Kamera rahmt jede Übung über den gesamten Bewegungsablauf ein. Die Standbilder unter `public/models/` stammen aus derselben Szene. Die Wiedergabe folgt einem Trainingstempo aus `src/models/motion.js`: Die nachgebende Phase dauert länger als die überwindende, an beiden Umkehrpunkten hält die Bewegung kurz an. Ein Test prüft, dass Geräte und Arme in keiner Phase in den Körper eindringen und die Sohlen bei der Beinpresse flach auf der Fußplatte liegen. Die Segmentlängen der Figur folgen den Proportionen nach Drillis und Contini (1966), die Umfänge den Mittelwerten von ANSUR II. Weitere Tests vergleichen die Gelenkwinkel in den Schlüsselpositionen mit Sollbereichen aus Bewegungsstudien und Referenzvideos.
 
 Der Produktionsstart liefert die gebaute SPA und die API gemeinsam unter **http://localhost:3001** aus. `npm run build` erzeugt das Frontend in `dist/`.
 

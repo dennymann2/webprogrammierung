@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Dumbbell as DumbbellIcon, Box, Pause, Play, Rotate3D, RotateCcw } from "lucide-react";
 import { LiButton, LiDialog } from "../design/primitives";
 import { muscleNames } from "../lib";
+import { repetition } from "../models/motion";
 
 const exercises = new Set(["Squat", "Bench Press", "Deadlift", "Overhead Press", "Barbell Row", "Pull-ups", "Incline Dumbbell Press", "Romanian Deadlift", "Lat Pulldown", "Leg Press", "Lateral Raise", "Barbell Curl"]);
 const slug = name => name ? name.toLowerCase().replaceAll(" ", "-") : "barbell";
@@ -54,7 +55,8 @@ export default function Model({exercise}) {
       setStatus("fallback");
       return;
     }
-    const font = exercise ? null : document.fonts.load('800 80px "Barlow Condensed"');
+    // Fehlt die Schrift, zeichnet die Hantel mit der Ersatzschrift weiter.
+    const font = exercise ? null : document.fonts.load('800 80px "Barlow Condensed"').catch(() => {});
     Promise.all([import("../models/scene"), font]).then(([{mount}]) => {
       // Der Dialog kann schon vor dem Ende des dynamischen Imports schließen.
       if (closed) return;
@@ -84,18 +86,19 @@ export default function Model({exercise}) {
   }
   useEffect(() => {
     if (!playing) return;
-    const start = performance.now();
-    // Die inverse Kosinusfunktion setzt die Wiedergabe an der gewählten
+    // Die Wiederholung folgt einem Trainingstempo mit langsamerer
+    // nachgebender Phase und kurzen Haltepunkten. Sie setzt an der gewählten
     // Position des Schiebereglers fort, ohne zum Anfang zurückzuspringen.
-    const angle = Math.acos(1 - 2 * view.current.phase);
+    const rep = repetition(exercise);
+    const start = performance.now() - rep.timeOf(view.current.phase) * 1000;
     let frame;
     const tick = now => {
-      seek((1 - Math.cos(angle + (now - start) * Math.PI / 2000)) / 2);
+      seek(rep.at((now - start) / 1000));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, exercise]);
 
   function rotate(dx, dy) {
     view.current.yaw += dx;
